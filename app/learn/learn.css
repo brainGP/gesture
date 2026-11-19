@@ -1,0 +1,63 @@
+.sign-page{padding:35px 0 55px}
+.sign-hero{position:relative;padding:32px;border:1px solid #38473a;background:linear-gradient(120deg,#121c14,#0d130e 72%)}
+.sign-hero h1{margin:17px 0 12px;font:900 clamp(42px,6vw,72px)/.86 var(--font-heading);letter-spacing:-.7px}
+.sign-hero h1 span{color:var(--acid)}
+.sign-hero>p{max-width:620px;color:#a4b0a4;font-size:12px;line-height:1.7}
+.sign-privacy{display:flex;align-items:center;gap:8px;margin-top:18px;color:#c5d6bd;font-size:9px}
+.sign-privacy svg{flex:none;color:var(--acid)}
+.sign-section{padding:36px 0 0}
+.sign-section .section-heading{margin-bottom:14px}
+.sign-lesson-grid,.sign-review-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sign-card{min-width:0;padding:16px;border:1px solid var(--line);background:#111813}
+.sign-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sign-card-heading>svg{color:var(--acid)}
+.sign-card-heading h3{margin:4px 0 0;font:700 26px/1 var(--font-heading)}
+.sign-sequence{margin-top:13px}
+.sign-skeleton{position:relative;overflow:hidden;aspect-ratio:4/3;border:1px solid #354336;background-color:#0b110d;background-image:linear-gradient(#96bd7710 1px,transparent 1px),linear-gradient(90deg,#96bd7710 1px,transparent 1px);background-size:28px 28px}
+.sign-skeleton canvas{width:100%;height:100%;transform:scaleX(-1)}
+.sign-sequence-controls{display:flex;align-items:center;gap:8px;margin-top:9px;color:#9aa89a;font-size:8px}
+.sign-sequence-controls label{display:flex;align-items:center;gap:5px}
+.sign-sequence-controls select{max-width:150px;padding:5px;border:1px solid #303d32;color:var(--text);background:#0b110d;font-size:8px}
+.sign-sequence-controls input[type=range]{min-width:40px;flex:1;accent-color:var(--acid)}
+.sign-icon-button{width:27px;height:27px;flex:none;display:grid;place-items:center;border:1px solid #475b3d;color:var(--acid);background:#182218}
+.sign-source{margin:8px 0 0;color:#829082;font-size:8px}
+.sign-source a{color:var(--acid);text-decoration:underline}
+.sign-empty{min-height:145px;display:grid;place-content:center;justify-items:center;gap:8px;padding:22px;border:1px dashed #41523d;color:#dce7d7;text-align:center}
+.sign-empty>svg{color:var(--acid)}
+.sign-empty p{max-width:520px;margin:0;color:#8f9d90;font-size:10px;line-height:1.7}
+.sign-empty-preview{color:#879487;font-size:9px}
+.sign-contribute-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sign-form,.sign-capture{min-width:0;padding:17px;border:1px solid var(--line);background:#111813}
+.sign-form .field-label{margin-top:11px}
+.sign-consent{display:flex;align-items:flex-start;gap:8px;margin-top:14px;color:#9eac9d;font-size:9px;line-height:1.5}
+.sign-consent input{flex:none;margin-top:2px;accent-color:var(--acid)}
+.sign-form .button{margin-top:14px}
+.sign-data-note{color:#7d8b7e;font-size:8px;line-height:1.6}
+.sign-camera{position:relative;overflow:hidden;aspect-ratio:4/3;border:1px solid #354336;background:#080d09}
+.sign-video,.sign-canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.sign-canvas{z-index:1}
+.sign-camera-placeholder{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:9px;padding:15px;color:#9baa9a;background:#0a100de8;text-align:center}
+.sign-camera-placeholder svg{color:var(--acid)}
+.sign-camera-placeholder b{color:#dbe7d6;font-size:9px;letter-spacing:1px}
+.sign-camera-placeholder span{font-size:8px}
+.sign-detection-status{position:absolute;z-index:2;top:8px;left:8px;padding:6px 8px;border:1px solid #536a45;color:#d9ebcb;background:#0b110de8;font-size:8px;font-weight:900;letter-spacing:.8px}
+.sign-capture-overlay{position:absolute;z-index:3;inset:0;display:grid;align-content:center;justify-items:center;gap:8px;color:#f1f5ef;background:#071009a8;text-align:center;pointer-events:none}
+.sign-capture-overlay b{color:var(--acid);font:900 clamp(44px,9vw,76px)/.9 var(--font-heading);text-shadow:0 0 20px #b8f36b55}
+.sign-capture-overlay span{font-size:9px;font-weight:900;letter-spacing:1.2px}
+.sign-camera-tip{margin:8px 0 0;color:#849184;font-size:8px;line-height:1.5}
+.sign-capture-controls{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}
+.sign-capture-controls .button{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:0 8px;font-size:8px}
+.sign-sample-status{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;margin-top:13px;color:#9aa89a;font-size:8px}
+.sign-sample-status>div{display:flex;gap:5px}
+.sign-sample-status>div>span{width:23px;height:23px;display:grid;place-items:center;border:1px solid #3b493b;color:#869486;font:700 11px var(--font-heading)}
+.sign-sample-status>div>.is-captured{border-color:#6e934d;color:var(--acid);background:#192518}
+.sign-reset{grid-column:2;display:flex;align-items:center;justify-self:end;gap:5px;padding:0;border:0;color:#92a28f;background:transparent;font-size:8px}
+.sign-auth-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;padding:11px;border:1px solid #465d37;color:#a6b3a5;background:#141e15;font-size:9px}
+.sign-auth-note a{display:flex;align-items:center;gap:5px;color:var(--acid);font-weight:800}
+.sign-review-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.sign-review-actions .button{display:flex;align-items:center;justify-content:center;gap:7px;margin:0}
+.sign-reject{border:1px solid #70453e;color:#ffc0b7;background:#241613}
+.sign-alert{position:fixed;z-index:15;right:20px;bottom:20px;max-width:min(440px,calc(100% - 40px));padding:12px 15px;border:1px solid #637d48;color:#e3f6d2;background:#182418;font-size:10px;line-height:1.5;box-shadow:0 8px 30px #0008}
+.sign-alert.is-error{border-color:#9c4a3e;color:#ffd2cb;background:#261614}
+.sign-review .section-heading>p{max-width:210px;text-align:right}
+@media(max-width:700px){.sign-page{padding-top:20px}.sign-hero{padding:22px}.sign-hero h1{font-size:clamp(42px,13vw,60px)}.sign-privacy{align-items:flex-start;line-height:1.5}.sign-section{padding-top:27px}.sign-lesson-grid,.sign-review-grid,.sign-contribute-grid{grid-template-columns:1fr}.sign-form,.sign-capture{padding:13px}.sign-sequence-controls select{max-width:115px}.sign-auth-note{align-items:flex-start;flex-direction:column}.sign-alert{right:12px;bottom:12px;max-width:calc(100% - 24px)}}

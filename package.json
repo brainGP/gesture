@@ -1,0 +1,44 @@
+{
+  "name": "hand-games",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0",
+    "dev:server": "node --watch server.js",
+    "test": "node --test",
+    "smoke:production": "node scripts/production-smoke.mjs",
+    "check:server": "node --check server.js",
+    "check": "npm run check:server && npm test && npm run build && npm run smoke:production",
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0",
+    "start:server": "node server.js"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@mediapipe/tasks-vision": "^1.2.2",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "dotenv": "^16.6.1",
+    "lucide-react": "^1.72.0",
+    "mongoose": "^8.19.0",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "tw-animate-css": "^1.4.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "mongodb-memory-server": "^11.3.0",
+    "postcss": "^8.5.32",
+    "tailwindcss": "^4.3.5"
+  },
+  "allowScripts": {
+    "mongodb-memory-server@11.3.0": true
+  }
+}
