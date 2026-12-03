@@ -1,4 +1,5 @@
 'use client';
+import {serverUrl,socketOptions} from '@/lib/client-server';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
@@ -105,46 +106,52 @@ export default function Home() {
   }, [room?.status, room?.round]);
 
   useEffect(() => {
-    const socket = io(process.env.NEXT_PUBLIC_GAME_SERVER_URL || 'http://localhost:3031', { autoConnect: true, withCredentials: true, reconnectionAttempts: 6, timeout: 8000 });
+    const socket = io(serverUrl, {...socketOptions(),autoConnect:true});
     socketRef.current = socket;
-    const apiUrl = process.env.NEXT_PUBLIC_GAME_SERVER_URL || 'http://localhost:3031';
+    const apiUrl = serverUrl;
     fetch(`${apiUrl}/api/auth/me`, { credentials: 'include' }).then(response => response.ok ? response.json() : null).then(data => { if (data?.account) setAccount(data.account); }).catch(() => {});
     fetch(`${apiUrl}/api/leaderboard`).then(response => response.ok ? response.json() : null).then(data => { if (data?.players) setLeaderboard(data.players); }).catch(() => {});
     const saved = window.localStorage.getItem('hand-games-session');
     if (saved) {
       try { sessionRef.current = JSON.parse(saved); } catch { window.localStorage.removeItem('hand-games-session'); }
     }
+    let shared=false,connectedOnce=false;
+    const heartbeat=window.setInterval(()=>{if(shared&&socket.connected&&sessionRef.current?.code)socket.emit('room:heartbeat');},10000);
     socket.on('connect', () => {
+      if(connectedOnce)fetch(`${apiUrl}/api/auth/me`,{credentials:'include'}).then(r=>r.ok?r.json():null).then(data=>{if(data?.account)setAccount(data.account);}).catch(()=>{});
+      connectedOnce=true;
       setSocketConnected(true);
       setLoading(false);
       const session = sessionRef.current;
       if (session?.code && session?.playerKey && session?.name) socket.emit('room:join', { code: session.code, playerKey: session.playerKey, name: session.name });
     });
     socket.on('disconnect', () => { setSocketConnected(false); setLoading(false); });
-    socket.on('room:joined', ({ code, playerKey }) => {
+    socket.on('room:resume-needed',()=>{const session=sessionRef.current;if(session?.code&&session?.playerKey)socket.emit('room:join',session);});
+    socket.on('room:joined', ({ code, playerKey,shared:isShared }) => {
+      shared=isShared===true;
       const next = { ...(sessionRef.current || {}), code, playerKey };
       sessionRef.current = next; window.localStorage.setItem('hand-games-session', JSON.stringify(next));
       setLoading(false);
     });
-    socket.on('room:update', data => { setRoom(data); setGame(data.game); if (data.result) setFinished(data.result); if (['settling', 'finished'].includes(data.status)) stopCamera(); });
+    socket.on('room:update', data => { if(Array.isArray(data.roundResults))setRoundResults(data.roundResults);setRoom(data); setGame(data.game); if (data.result) setFinished(data.result); if (['settling', 'finished'].includes(data.status)) stopCamera(); });
     socket.on('app:error', ({ message: text }) => { notify(text); setLoading(false); });
-    socket.on('round:result', result => { setRoundResults(results => [...results, result]); setRoundMessage(result.outcome); });
+    socket.on('round:result', result => { setRoundResults(results => results.some(entry=>entry.round===result.round)?results:[...results, result]); setRoundMessage(result.outcome); });
     socket.on('round:timeout', () => { setRoundMessage('20 секунд дууслаа — сонголтоо дахин хийнэ үү.'); });
     socket.on('match:started', ({ round = 1 } = {}) => { setFinished(null); if (round === 1) setRoundResults([]); setRoundMessage('Сонголтоо хий!'); fetch(`${apiUrl}/api/auth/me`, { credentials: 'include' }).then(res => res.ok ? res.json() : null).then(data => { if (data?.account) setAccount(data.account); }).catch(() => {}); });
     socket.on('match:finished', result => {
       setFinished(result); setRoundMessage('Тоглолт өндөрлөлөө.'); stopCamera();
-      const apiUrl = process.env.NEXT_PUBLIC_GAME_SERVER_URL || 'http://localhost:3031';
+      const apiUrl = serverUrl;
       fetch(`${apiUrl}/api/auth/me`, { credentials: 'include' }).then(response => response.ok ? response.json() : null).then(data => { if (data?.account) setAccount(data.account); }).catch(() => {});
       fetch(`${apiUrl}/api/leaderboard`).then(response => response.ok ? response.json() : null).then(data => { if (data?.players) setLeaderboard(data.players); }).catch(() => {});
     });
     socket.on('connect_error', () => { setSocketConnected(false); setLoading(false); notify('Тоглоомын сервертэй холбогдож чадсангүй. Дахин оролдоно уу.'); });
-    return () => { socket.disconnect(); socketRef.current = null; };
+    return () => { window.clearInterval(heartbeat);socket.disconnect(); socketRef.current = null; };
   }, [notify]);
 
   async function requestEmailCode() {
     setAuthBusy(true); setAuthMessage('');
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_GAME_SERVER_URL || 'http://localhost:3031'}/api/auth/request-code`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: authEmail, name: authName }) });
+      const response = await fetch(`${serverUrl}/api/auth/request-code`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: authEmail, name: authName }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not send your code.');
       setAuthSent(true); setAuthMessage(t('Код имэйлд илгээгдлээ. 10 минутын дотор ашиглана уу.', 'Code sent. Check your inbox; it expires in 10 minutes.'));
@@ -155,7 +162,7 @@ export default function Home() {
   async function verifyEmailCode() {
     setAuthBusy(true); setAuthMessage('');
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_GAME_SERVER_URL || 'http://localhost:3031';
+      const apiUrl = serverUrl;
       const response = await fetch(`${apiUrl}/api/auth/verify-code`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: authEmail, code: authCode }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not verify the code.');
@@ -167,7 +174,7 @@ export default function Home() {
   }
 
   async function signOut() {
-    const apiUrl = process.env.NEXT_PUBLIC_GAME_SERVER_URL || 'http://localhost:3031';
+    const apiUrl = serverUrl;
     try {
       const response = await fetch(`${apiUrl}/api/auth/logout`, { method: 'POST', credentials: 'include' });
       if (!response.ok) throw new Error(t('Гарах хүсэлт амжилтгүй. Дахин оролдоно уу.', 'Could not sign out. Please try again.'));
@@ -386,7 +393,7 @@ export default function Home() {
   return <div className="site-shell">
     <header className="topbar">
       <a className="brand" href="/" aria-label="Гарын тоглоом нүүр хуудас"><span className="brand-mark"><Hand size={18}/></span><span>ГАРЫН<span>ТОГЛООМ</span></span><small>ARENA 01</small></a>
-      <nav className="top-nav"><a href="#games">{t('ТОГЛООМ', 'GAMES')}</a><a href="/learn">{t('ДОХИОНЫ ХЭЛ', 'SIGN LEARNING')}</a><button className="header-link" onClick={openRules}>{t('ДҮРЭМ', 'RULES')}</button><button className="language-toggle" onClick={() => setLanguage(value => value === 'mn' ? 'en' : 'mn')} aria-label="Change language">{language === 'mn' ? 'EN' : 'MN'} <span>⌄</span></button></nav>
+      <nav className="top-nav"><a href="#games">{t('ТОГЛООМ', 'GAMES')}</a><a href="/learn">{t('ДОХИОНЫ ХЭЛ', 'SIGN LEARNING')}</a><a href="/conversation">{t('ЯРИЛЦАХ', 'CONVERSATION')}</a><button className="header-link" onClick={openRules}>{t('ДҮРЭМ', 'RULES')}</button><button className="language-toggle" onClick={() => setLanguage(value => value === 'mn' ? 'en' : 'mn')} aria-label="Change language">{language === 'mn' ? 'EN' : 'MN'} <span>⌄</span></button></nav>
       <div className="account-area">{account ? <><span className="wallet-pill"><Coins size={13}/>{account.coins} <small>COINS</small></span><button className="account-button" onClick={signOut}>{account.name} · SIGN OUT</button></> : <button className="account-button" onClick={() => { setAuthOpen(true); setAuthMessage(''); }}>{language === 'mn' ? 'НЭВТРЭХ / БҮРТГҮҮЛЭХ' : 'SIGN IN / SIGN UP'}</button>}</div>
     </header>
     <main className="page-wrap">

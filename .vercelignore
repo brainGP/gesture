@@ -1,0 +1,10 @@
+.env
+.env.*
+node_modules
+.next
+.git
+.DS_Store
+tests
+scripts/check-*-browser.mjs
+scripts/measure-*.mjs
+scripts/reset-learn-data.mjs

@@ -61,3 +61,43 @@
 .sign-alert.is-error{border-color:#9c4a3e;color:#ffd2cb;background:#261614}
 .sign-review .section-heading>p{max-width:210px;text-align:right}
 @media(max-width:700px){.sign-page{padding-top:20px}.sign-hero{padding:22px}.sign-hero h1{font-size:clamp(42px,13vw,60px)}.sign-privacy{align-items:flex-start;line-height:1.5}.sign-section{padding-top:27px}.sign-lesson-grid,.sign-review-grid,.sign-contribute-grid{grid-template-columns:1fr}.sign-form,.sign-capture{padding:13px}.sign-sequence-controls select{max-width:115px}.sign-auth-note{align-items:flex-start;flex-direction:column}.sign-alert{right:12px;bottom:12px;max-width:calc(100% - 24px)}}
+/* Phase 1 capture review: retain the existing green visual language. */
+.sign-quality-feedback{min-height:42px;margin:12px 0;padding:10px 12px;border:1px solid #526d41;background:#162214;color:#e2f2d7;font-size:13px;line-height:1.5}
+.sign-capture-settings{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--line);font-size:12px}
+.sign-capture-settings legend{padding:0 5px;color:var(--acid)}
+.sign-capture-settings small,.sign-diagnostics p{font-size:12px;line-height:1.5;color:#a5b3a4}
+.sign-capture-settings select,.sign-duration select{min-height:40px;max-width:100%;padding:8px;border:1px solid #516747;color:var(--text);background:#0b110d;font:inherit}
+.sign-duration{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.sign-repetition-list{display:grid;gap:8px;margin-top:14px}
+.sign-repetition-list>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px solid var(--line)}
+.sign-repetition-list>div.is-selected{border-color:var(--acid);background:#172217}
+.sign-repetition-list button{min-height:40px;padding:8px;border:1px solid #465b3c;background:#101a11;color:#e1ecdc;font-size:12px}
+.sign-repetition-list button:first-child{flex:1;text-align:left;border:0;background:none;min-width:130px}
+.sign-repetition-list small{display:block;margin-top:4px;color:#aabda3;font-size:11px}
+.sign-repetition-list p{width:100%;margin:4px 0;font-size:12px;line-height:1.5;color:#ffd2b8}
+.sign-diagnostics{margin-top:16px;padding:12px;border:1px solid var(--line);font-size:12px}
+.sign-diagnostics summary{cursor:pointer;color:var(--acid);min-height:30px}
+.sign-diagnostics dl>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.sign-diagnostics dd{margin:0;text-align:right;white-space:nowrap}
+.sign-take-review{margin-top:12px}
+.sign-contribute .sign-consent{font-size:12px;line-height:1.6}.sign-consent input{width:18px;height:18px}
+.sign-reset{min-height:40px;font-size:12px}.sign-sample-status{font-size:12px}.sign-camera-tip{font-size:12px}
+.sign-capture-overlay{inset:auto 8px 8px auto;background:#071009cf;padding:10px}.sign-capture-overlay b{font-size:30px}
+.sign-video{object-fit:contain}.sign-contribute-grid{grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr)}
+.sign-contribute :focus-visible{outline:2px solid var(--acid);outline-offset:3px}
+.sign-contribute button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:700px){.sign-contribute-grid{grid-template-columns:1fr}.sign-capture{grid-row:1}.sign-diagnostics dl>div{flex-wrap:wrap}}
+.sign-hero h1{line-height:1.02}
+.sign-form .text-field{width:100%;min-width:0}
+.sign-form .button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:0 12px}
+/* A simple meaning → record → save flow; extra takes and diagnostics stay optional. */
+.sign-simple-steps{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 20px;padding:0;list-style:none;color:#d8e8cf;font-size:13px}
+.sign-simple-steps li{display:flex;align-items:center;gap:8px}.sign-simple-steps b{display:grid;place-items:center;width:28px;height:28px;border:1px solid #66894e;color:var(--acid)}
+.sign-step-title{margin:0 0 14px;font:700 28px/1.2 var(--font-heading)}
+.sign-help{margin:10px 0;color:#b3c1af;font-size:13px;line-height:1.65}
+.sign-contribute-grid{display:flex;flex-direction:column;max-width:900px;margin:auto;gap:16px}
+.sign-form{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}.sign-form .sign-step-title,.sign-form .sign-help{grid-column:1/-1}.sign-form label[for=sign-meaning]{grid-column:1;grid-row:2}.sign-form #sign-meaning{grid-column:1;grid-row:3}.sign-form label[for=sign-gloss]{grid-column:2;grid-row:2}.sign-form #sign-gloss{grid-column:2;grid-row:3}
+.sign-save{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin-top:16px;padding:0 16px}
+.sign-extra-takes{margin-top:14px;padding:12px;border:1px solid var(--line);font-size:13px}.sign-extra-takes summary,.sign-community>summary{cursor:pointer;color:var(--acid);min-height:30px;font-weight:700}
+.sign-community .sign-section{padding-top:16px}.sign-card>h3{font-size:22px;margin:0}.sign-card>p{color:#a9bba4}
+@media(max-width:550px){.sign-form{display:block}.sign-form .text-field{margin-bottom:12px}.sign-step-title{font-size:25px}.sign-simple-steps{gap:8px;font-size:11px}}

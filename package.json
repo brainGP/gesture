@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
@@ -13,19 +13,21 @@
     "smoke:production": "node scripts/production-smoke.mjs",
     "check:server": "node --check server.js",
     "check": "npm run check:server && npm test && npm run build && npm run smoke:production",
-    "build": "next build",
+    "build": "node scripts/check-deployment-env.mjs && next build",
     "start": "next start --hostname 0.0.0.0",
     "start:server": "node server.js"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@mediapipe/tasks-vision": "^1.2.2",
+    "@socket.io/mongo-adapter": "^0.4.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "dotenv": "^16.6.1",
     "lucide-react": "^1.72.0",
     "mongoose": "^8.19.0",
     "next": "^16.0.0",
+    "nodemailer": "^10.6.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "socket.io": "^4.8.1",

@@ -157,15 +157,17 @@ test('real Socket.IO rooms play a best-of series and accept a bot opponent', asy
   await botStarted;
 
   let result;
-  const botFinished = event(bot, 'match:finished', 9000);
+  let botFinished;
+  bot.on('match:finished',value=>{botFinished=value;});
   for (let attempt = 0; attempt < 10; attempt++) {
     const round = event(bot, 'round:result');
     bot.emit('round:move', 'count-0');
     result = await round;
     if (Object.values(result.scores).some(score => score > 0)) break;
+    await event(bot,'match:started',8000);
   }
   assert.ok(Object.values(result.scores).some(score => score > 0), `Bot did not produce a scored round. ${serverErrors}`);
-  assert.ok((await botFinished).winnerName);
+  assert.ok((botFinished||await event(bot,'match:finished',9000)).winnerName);
 
   const [host, guestOne, guestTwo] = await Promise.all([connectClient(), connectClient(), connectClient()]);
   t.after(() => { host.close(); guestOne.close(); guestTwo.close(); });
@@ -213,7 +215,9 @@ test('real Socket.IO rooms play a best-of series and accept a bot opponent', asy
   const [oldRoom] = await Promise.all([oldRoomUpdated, initialSecondRoom]);
   assert.deepEqual(oldRoom.players.map(player => player.name), ['Room Guest'], 'Creating another room must release the socket from its old room.');
 
-  const ownerUpdated = event(roomOwner, 'room:update');
+  // A queued initial room broadcast can arrive after room:joined.
+  // Wait for the actual join transition instead of asserting on a stale snapshot.
+  const ownerUpdated = eventWhere(roomOwner, 'room:update', update => update.code === secondRoom.code && update.players.length === 2);
   const guestJoinedSecond = event(roomGuest, 'room:joined');
   roomGuest.emit('room:join', { name: 'Room Guest', code: secondRoom.code });
   await guestJoinedSecond;

@@ -6,7 +6,7 @@ const port = randomInt(35000, 41000);
 const origin = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
   cwd: new URL('..', import.meta.url),
-  env: process.env,
+  env: {...process.env, DOTENV_CONFIG_PATH:'/dev/null', MONGODB_URI:''},
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let output = '';
@@ -34,7 +34,11 @@ try {
   assert.equal(learning.status, 200);
   assert.match(await learning.text(), /MONGOLIAN SIGN LANGUAGE/i);
   assert.equal(learning.headers.get('permissions-policy'), 'camera=(self), microphone=(), geolocation=()');
-  console.log('Production HTTP smoke check passed: home, rules, MSL learning, camera Permissions-Policy, and security headers.');
+  const conversation=await fetch(`${origin}/conversation`);
+  assert.equal(conversation.status,200);assert.match(await conversation.text(), /YOUR SIGNS/);
+  assert.equal(conversation.headers.get('permissions-policy'),'camera=(self), microphone=(), geolocation=()');
+  const account=await fetch(`${origin}/api/auth/me`);assert.equal(account.status,503);assert.match(account.headers.get('content-type'),/json/);
+  console.log('Production HTTP smoke check passed: home, rules, MSL learning, conversation, camera Permissions-Policy, and security headers.');
 } finally {
   server.kill('SIGTERM');
 }

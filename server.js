@@ -1,24 +1,40 @@
 import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
+import { createAdapter } from '@socket.io/mongo-adapter';
+import { createSharedRealtimeStore } from './lib/shared-realtime-store.js';
+import { installSharedGames } from './lib/shared-games.js';
+import { installSharedConversations } from './lib/shared-conversations.js';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import { Server } from 'socket.io';
-import { resendFailure } from './lib/resend-errors.js';
+import { createGmailMailer } from './lib/email-delivery.js';
 import { createCoinWallet } from './lib/coin-wallet.js';
-import { MAX_SIGN_REQUEST_BYTES, normalizeSignContribution, reviewerEmails } from './lib/sign-contributions.js';
+import { MAX_SIGN_REQUEST_BYTES, normalizeSignContribution, normalizeCaptureSample, reviewerEmails } from './lib/sign-contributions.js';
+import { storeSample, readStoredSample } from './lib/signs/storage.js';
+import { installConversationRooms } from './lib/conversation-rooms.js';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
 import { beats, cleanName, cleanStake, fingerNames, isCashStake, isValidGame, isValidMove } from './lib/game-rules.js';
 
 const PORT = Number(process.env.PORT || 3031);
-const ORIGIN = process.env.APP_ORIGIN || 'http://localhost:3000';
+const standalone=Boolean(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href);
+const sharedMode=!standalone||process.env.REALTIME_MODE==='mongo'||process.env.VERCEL==='1';
+const ORIGIN=process.env.APP_ORIGIN||(process.env.VERCEL_PROJECT_PRODUCTION_URL?`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`:process.env.VERCEL_URL?`https://${process.env.VERCEL_URL}`:'http://localhost:3000');
+const allowedOrigins=new Set([ORIGIN,...(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_URL?[`https://${process.env.VERCEL_URL}`]:[])]);
+const requestIp=req=>String(process.env.VERCEL==='1'?req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown':req.socket?.remoteAddress||'unknown').split(',')[0].trim();
+let sharedStore,sharedGames,bootstrapPromise,realtimePromise,sharedTimer;
+
 const MAX_PLAYERS = 4;
 const MAX_ROOMS = 5000;
 const ROUND_MS = 20_000;
 const rooms = new Map();
 const otpRates = new Map();
+const mailer = createGmailMailer();
 const isPlaceholder = value => !value || /placeholder|your[-_ ]|replace[-_ ]|change[-_ ]me/i.test(value);
 const hasAuthSecret = () => Boolean(process.env.AUTH_SECRET && process.env.AUTH_SECRET.length >= 32 && !isPlaceholder(process.env.AUTH_SECRET));
 const sessionCookie = (token, maxAge) => {
-  const attributes = process.env.NODE_ENV === 'production' ? 'SameSite=None; Secure' : 'SameSite=Lax';
+  const attributes = process.env.NODE_ENV==='production' ? (process.env.VERCEL==='1'?'SameSite=Lax; Secure':'SameSite=None; Secure') : 'SameSite=Lax';
   return `hand_session=${encodeURIComponent(token)}; HttpOnly; ${attributes}; Path=/; Max-Age=${maxAge}`;
 };
 
@@ -46,22 +62,30 @@ const signContributionSchema = new mongoose.Schema({
   samples: { type: mongoose.Schema.Types.Mixed, required: true },
   contributorId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
   contributorName: { type: String, required: true, maxlength: 18 },
-  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
+  status: { type: String, enum: ['pending', 'approved', 'rejected', 'private'], default: 'pending', index: true },
   reviewerId: mongoose.Schema.Types.ObjectId,
   reviewedAt: Date,
   reviewNote: { type: String, maxlength: 2000 },
   createdAt: { type: Date, default: Date.now }
 }, { versionKey: false });
 const SignContribution = mongoose.models.SignContribution || mongoose.model('SignContribution', signContributionSchema);
-const publicSignSamples = samples => samples.map(sample => {
-  if (!sample?.encoding || !sample.data) return sample;
-  const binary = Buffer.isBuffer(sample.data) ? sample.data : sample.data?.value?.();
-  const data = binary ? binary.toString('base64') : typeof sample.data === 'string' ? sample.data : null;
-  if (!data) throw new Error('Stored landmark sequence is not binary data.');
-  return { encoding: sample.encoding, frameCount: sample.frameCount, data };
-});
+const publicSignSamples = samples => Promise.all(samples.map(readStoredSample));
+async function signPage(req,filter,fields){
+  const cursor=new URL(req.url,'http://localhost').searchParams.get('cursor');
+  if(cursor&&!/^[a-f\d]{24}$/i.test(cursor))throw Object.assign(new Error('Invalid cursor.'),{statusCode:400});
+  const query={...filter,...(cursor?{_id:{$lt:new mongoose.Types.ObjectId(cursor)}}:{})};
+  const stream=SignContribution.find(query).sort({_id:-1}).limit(50).batchSize(2).select(fields).lean().cursor();
+  const items=[];let bytes=128,more=false;
+  for await(const sign of stream){
+    const value={...sign,samples:await publicSignSamples(sign.samples)},size=Buffer.byteLength(JSON.stringify(value));
+    if(items.length&&bytes+size>3*1024*1024){more=true;break;}
+    items.push(value);bytes+=size;
+  }
+  return {items,nextCursor:(more||items.length===50)&&items.length?String(items.at(-1)._id):null};
+}
 
 const matchSchema = new mongoose.Schema({
+  matchKey: {type:String,index:{unique:true,sparse:true}},
   roomCode: { type: String, required: true, index: true },
   game: { type: String, enum: ['rps', 'huruudah', 'count', 'guess'], required: true },
   bestOf: { type: Number, enum: [1, 3, 5], default: 1 },
@@ -75,14 +99,29 @@ const matchSchema = new mongoose.Schema({
 const Match = mongoose.models.Match || mongoose.model('Match', matchSchema);
 
 const CoinPot = mongoose.model('CoinPot', new mongoose.Schema({
-  _id: String, state: { type: String, enum: ['held', 'settled', 'refunded'] },
+  _id: String, runtime: String, roomKey: String, state: { type: String, enum: ['held', 'settled', 'refunded'] },
   winnerId: mongoose.Schema.Types.ObjectId, settledAt: Date,
   amount: Number, accounts: [mongoose.Schema.Types.ObjectId], createdAt: { type: Date, default: Date.now }
 }, { versionKey: false }));
 let walletReady = false;
-const { grantDaily, settlePot, reservePot } = createCoinWallet({ Account, CoinPot, connection: mongoose.connection, isConnected: player => Boolean(player.socketId && io.sockets.sockets.get(player.socketId)?.connected) });
+const { grantDaily, settlePot, reservePot } = createCoinWallet({ Account, CoinPot, connection: mongoose.connection, isConnected: player => sharedMode?Boolean(player.socketId):Boolean(player.socketId && io.sockets.sockets.get(player.socketId)?.connected) });
 
 const json = (res, status, body, headers = {}) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers }); res.end(JSON.stringify(body)); };
+const gzipAsync=promisify(gzip);
+const signJson=async(req,res,body)=>{
+  const acceptsGzip=(req.headers['accept-encoding']||'').split(',').some(part=>{
+    const [encoding,...parameters]=part.trim().split(';');
+    const quality=parameters.find(p=>p.trim().startsWith('q='));
+    return encoding==='gzip'&&(!quality||Number(quality.trim().slice(2))>0);
+  });
+  res.setHeader('vary',req.headers.origin?'Origin, Accept-Encoding':'Accept-Encoding');
+  if(!acceptsGzip)return json(res,200,body);
+  const raw=Buffer.from(JSON.stringify(body));
+  if(raw.length<1024)return json(res,200,body);
+  const compressed=await gzipAsync(raw,{level:1});
+  if(compressed.length>=raw.length)return json(res,200,body);
+  res.writeHead(200,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','content-encoding':'gzip'});res.end(compressed);
+};
 const digest = value => {
   if (!hasAuthSecret()) throw new Error('AUTH_SECRET is missing, too short, or still a placeholder.');
   return createHmac('sha256', process.env.AUTH_SECRET).update(value).digest('hex');
@@ -106,13 +145,14 @@ async function readBody(req, maxBytes = 8192) {
     throw Object.assign(new Error('Request body must be valid JSON.'), { statusCode: 400 });
   }
 }
-async function handleApi(req, res) {
+export async function handleApi(req, res) {
   const origin = req.headers.origin;
-  if (origin && origin !== ORIGIN) return json(res, 403, { error: 'Origin rejected.' });
+  if (origin && !allowedOrigins.has(origin)) return json(res, 403, { error: 'Origin rejected.' });
   if (origin) { res.setHeader('access-control-allow-origin', origin); res.setHeader('access-control-allow-credentials', 'true'); res.setHeader('vary', 'Origin'); }
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': origin || ORIGIN, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' }); return res.end(); }
+  if(sharedMode){try{await ensureBackend();}catch{return json(res,503,{error:'Backend initialization unavailable. Check deployment environment and MongoDB Atlas.'});}}
   const path = new URL(req.url, 'http://localhost').pathname;
-  const maxBodyBytes = path === '/api/signs/contributions' ? MAX_SIGN_REQUEST_BYTES : 8192;
+  const maxBodyBytes = ['/api/signs/contributions','/api/signs/mine'].includes(path) ? MAX_SIGN_REQUEST_BYTES : 8192;
   if (Number(req.headers['content-length']) > maxBodyBytes) return json(res, 413, { error: 'Request too large.' });
   if (mongoose.connection.readyState !== 1) return json(res, 503, { error: 'Account services are unavailable. Check MongoDB Atlas connection.' });
   try {
@@ -122,6 +162,11 @@ async function handleApi(req, res) {
       const session = await AccountSession.findOne({ tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: { $gt: new Date() } }).lean();
       return session ? Account.findById(session.accountId).lean() : null;
     };
+    if(path==='/api/maintenance'&&req.method==='GET'){
+      const expected=`Bearer ${process.env.CRON_SECRET||''}`,token=typeof req.headers.authorization==='string'?req.headers.authorization:'';
+      if(!process.env.CRON_SECRET||Buffer.byteLength(token)!==Buffer.byteLength(expected)||!timingSafeEqual(Buffer.from(token),Buffer.from(expected)))return json(res,401,{error:'Unauthorized.'});
+      return json(res,200,await runMaintenance());
+    }
     if (path === '/api/leaderboard' && req.method === 'GET') {
       const players = await Account.find().sort({ rating: -1, wins: -1 }).limit(20).select('displayName wins losses rating').lean();
       return json(res, 200, { players: players.map((player, index) => ({ rank: index + 1, name: player.displayName, wins: player.wins, losses: player.losses, rating: player.rating })) });
@@ -142,8 +187,11 @@ async function handleApi(req, res) {
       const input = await readBody(req);
       const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(res, 400, { error: 'Enter a valid email address.' });
-      if (!process.env.RESEND_API_KEY || isPlaceholder(process.env.RESEND_API_KEY) || !process.env.RESEND_FROM || !hasAuthSecret()) return json(res, 503, { error: 'Email sign-in needs a real RESEND_API_KEY, RESEND_FROM on a verified Resend domain, and a non-placeholder AUTH_SECRET of at least 32 characters.' });
-      const key = req.socket.remoteAddress || 'unknown', now = Date.now();
+      if (!hasAuthSecret()) return json(res,503,{error:'Set a non-placeholder AUTH_SECRET of at least 32 characters in hand-games/.env and restart the backend.'});
+      try { mailer.checkConfiguration(); }
+      catch (error) { return json(res,error.status || 503,{code:error.code,error:error.message}); }
+      const key = requestIp(req), now = Date.now();
+      if(sharedMode&&!await sharedStore.rate('otp',key,5,600000))return json(res,429,{error:'Too many codes requested. Wait 10 minutes.'});
       if (otpRates.size > 2000) for (const [ip, timestamps] of otpRates) {
         const active = timestamps.filter(time => now - time < 10 * 60 * 1000);
         if (active.length) otpRates.set(ip, active); else otpRates.delete(ip);
@@ -154,20 +202,12 @@ async function handleApi(req, res) {
       await EmailCode.deleteMany({ email });
       await EmailCode.create({ email, name: cleanName(input.name) || cleanName(email.split('@')[0]) || 'Player', codeHash: digest(`${email}:${code}`), expiresAt: new Date(now + 10 * 60 * 1000) });
       recent.push(now); otpRates.set(key, recent);
-      let sent;
       try {
-        sent = await fetch('https://api.resend.com/emails', { method: 'POST', signal: AbortSignal.timeout(10_000), headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: process.env.RESEND_FROM, to: [email], subject: 'Your Handplay sign-in code', text: `Your one-time code is ${code}. It expires in 10 minutes. If you did not request it, ignore this email.` }) });
+        await mailer.sendCode(email, code);
       } catch (error) {
         await EmailCode.deleteMany({ email });
-        console.error(`Resend request failed (${error.name || 'network error'}).`);
-        return json(res, 502, { error: error.name === 'TimeoutError' ? 'Resend took too long to respond. Try again shortly.' : 'Could not connect to Resend. Check the server network and try again.' });
-      }
-      if (!sent.ok) {
-        await EmailCode.deleteMany({ email });
-        const details = await sent.json().catch(() => ({}));
-        const failure = resendFailure(sent.status, details);
-        console.error(`Resend rejected OTP delivery (HTTP ${sent.status}; ${failure.code}).`);
-        return json(res, 502, failure);
+        console.error(`OTP email delivery failed (${error.code || 'GMAIL_SEND'}).`);
+        return json(res, error.status || 502, { code:error.code || 'GMAIL_SEND', error:error.message || 'Could not send the code. Try again.' });
       }
       return json(res, 200, { ok: true, expiresIn: 600 });
     }
@@ -190,9 +230,32 @@ async function handleApi(req, res) {
       await AccountSession.create({ accountId: account._id, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: new Date(Date.now() + 30 * 86400000) });
       return json(res, 200, { account: accountDetails(account) }, { 'set-cookie': sessionCookie(token, 30 * 86400) });
     }
+    if (path === '/api/signs/mine' && req.method === 'GET') {
+      const account = await signIn();
+      if (!account) return json(res,401,{error:'Sign in to see your saved gestures.'});
+      const page=await signPage(req,{contributorId:account._id,status:'private'},'meaning gloss samples createdAt');
+      return await signJson(req,res,{signs:page.items,nextCursor:page.nextCursor,ownerId:String(account._id)});
+    }
+    if (path === '/api/signs/mine' && req.method === 'POST') {
+      const account = await signIn();
+      if (!account) return json(res,401,{error:'Sign in to save your gesture.'});
+      const input = await readBody(req,MAX_SIGN_REQUEST_BYTES);
+      if (!input || typeof input !== 'object' || Array.isArray(input)) return json(res,400,{error:'Enter the meaning and record a gesture.'});
+      const meaning = typeof input.meaning === 'string' ? input.meaning.trim().normalize('NFC') : '';
+      const gloss = typeof input.gloss === 'string' ? input.gloss.trim().normalize('NFC') : '';
+      if (!meaning || meaning.length>80 || !gloss || gloss.length>100) return json(res,400,{error:'Enter the Mongolian and English meaning (up to 80 and 100 characters).'});
+      if (!Array.isArray(input.samples) || input.samples.length<1 || input.samples.length>5) return json(res,400,{error:'Record your gesture before saving.'});
+      let samples;
+      try {
+        samples = input.samples.map(sample=>normalizeCaptureSample({...sample,reviewed:true}));
+        if (samples.some(sample=>!sample.quality.accepted)) return json(res,400,{error:'A recording is incomplete. Please record it again.'});
+      } catch { return json(res,400,{error:'The recording could not be read. Please record it again.'}); }
+      const saved = await SignContribution.create({meaning,gloss,samples:await Promise.all(samples.map(storeSample)),contributorId:account._id,contributorName:account.displayName,status:'private'});
+      return json(res,201,{id:String(saved._id),meaning:saved.meaning,gloss:saved.gloss});
+    }
     if (path === '/api/signs/lessons' && req.method === 'GET') {
-      const lessons = await SignContribution.find({ status: 'approved' }).sort({ meaning: 1, createdAt: 1 }).limit(100).select('meaning gloss source samples').lean();
-      return json(res, 200, { lessons: lessons.map(lesson => ({ ...lesson, samples: publicSignSamples(lesson.samples) })) });
+      const page=await signPage(req,{status:'approved'},'meaning gloss source samples');
+      return await signJson(req,res,{lessons:page.items,nextCursor:page.nextCursor});
     }
     if (path === '/api/signs/contributions' && req.method === 'POST') {
       const account = await signIn();
@@ -203,7 +266,7 @@ async function handleApi(req, res) {
       if (pendingCount >= 5) return json(res, 429, { error: 'You already have five contributions waiting for review.' });
       const contribution = await SignContribution.create({
         ...input.value,
-        samples: input.value.samples.map(sample => ({ ...sample, data: Buffer.from(sample.data, 'base64') })),
+        samples: await Promise.all(input.value.samples.map(storeSample)),
         contributorId: account._id,
         contributorName: account.displayName
       });
@@ -213,8 +276,8 @@ async function handleApi(req, res) {
       const account = await signIn();
       if (!account) return json(res, 401, { error: 'Sign in to review contributions.' });
       if (!isSignReviewer(account.email)) return json(res, 403, { error: 'Reviewer access is required.' });
-      const pending = await SignContribution.find({ status: 'pending', contributorId: { $ne: account._id } }).sort({ createdAt: 1 }).limit(50).select('meaning gloss source samples contributorName createdAt').lean();
-      return json(res, 200, { pending: pending.map(item => ({ ...item, samples: publicSignSamples(item.samples) })) });
+      const page=await signPage(req,{status:'pending',contributorId:{$ne:account._id}},'meaning gloss source samples contributorName createdAt');
+      return await signJson(req,res,{pending:page.items,nextCursor:page.nextCursor});
     }
     const reviewPath = path.match(/^\/api\/signs\/review\/([a-f\d]{24})$/i);
     if (reviewPath && req.method === 'POST') {
@@ -248,7 +311,19 @@ const server = createServer((req, res) => {
   if (req.url.startsWith('/api/')) { void handleApi(req, res); return; }
   res.writeHead(404); res.end('Not found');
 });
-const io = new Server(server, { cors: { origin: ORIGIN, credentials: true, methods: ['GET', 'POST'] }, allowRequest: (req, done) => done(null, req.headers.origin === ORIGIN), maxHttpBufferSize: 1e5 });
+const io = new Server(server, {path:sharedMode?'/api/realtime/socket.io':'/socket.io',cors:{origin:[...allowedOrigins],credentials:true,methods:['GET','POST']},allowRequest:async(req,done)=>{
+  if(!allowedOrigins.has(req.headers.origin))return done(null,false);
+  if(sharedMode){try{await ensureRealtime();if(!await sharedStore.rate('socket-handshake',requestIp(req),60,60000))return done(null,false);}catch{return done(null,false);}}
+  done(null,true);
+},maxHttpBufferSize:1e5,transports:sharedMode?['websocket']:['polling','websocket']});
+async function authenticate(request){
+  if (mongoose.connection.readyState !== 1) return null;
+  const token=sessionFrom(request);
+  if(!token)return null;
+  const session=await AccountSession.findOne({tokenHash:createHash('sha256').update(token).digest('hex'),expiresAt:{$gt:new Date()}}).lean();
+  return session?Account.findById(session.accountId).select('displayName').lean():null;
+}
+if(!sharedMode)installConversationRooms(io,authenticate);
 io.use(async (socket, next) => {
   try {
     const token = sessionFrom(socket.request);
@@ -260,7 +335,8 @@ io.use(async (socket, next) => {
   } catch { next(); }
 });
 
-const publicRoom = room => ({ code: room.code, game: room.game, stake: room.stake, status: room.status, countdown: room.status === 'countdown' ? room.countdown : null, round: room.round, bestOf: room.bestOf, bot: room.bot, coinBet: room.coinBet || 0, pot: (room.coinBet || 0) * 2, winnerName: room.winnerName, result: room.result || null, scores: Object.fromEntries(room.scores), maxPlayers: room.game === 'rps' || room.game === 'count' || room.game === 'guess' || room.coinBet > 0 || room.bot ? 2 : MAX_PLAYERS, players: [...room.players.values()].map(p => ({ name: p.name, isBot: Boolean(p.isBot), score: room.scores.get(p.key) || 0, ready: p.ready, accepted: p.accepted, connected: Boolean(p.socketId || p.isBot), eliminated: p.eliminated, hasPlayed: room.status === 'playing' && room.moves.has(p.key) })) });
+const publicScores=room=>Object.fromEntries([...room.players.values()].map((p,index)=>[`player-${index}`,room.scores.get(p.key)||0]));
+const publicRoom = room => ({ code: room.code, game: room.game, stake: room.stake, status: room.status, countdown: room.status === 'countdown' ? room.countdown : null, round: room.round, bestOf: room.bestOf, bot: room.bot, coinBet: room.coinBet || 0, pot: (room.coinBet || 0) * 2, winnerName: room.winnerName, result: room.result || null, scores: publicScores(room), maxPlayers: room.game === 'rps' || room.game === 'count' || room.game === 'guess' || room.coinBet > 0 || room.bot ? 2 : MAX_PLAYERS, players: [...room.players.values()].map(p => ({ name: p.name, isBot: Boolean(p.isBot), score: room.scores.get(p.key) || 0, ready: p.ready, accepted: p.accepted, connected: Boolean(p.socketId || p.isBot), eliminated: p.eliminated, hasPlayed: room.status === 'playing' && room.moves.has(p.key) })) });
 const broadcast = room => {
   const data = publicRoom(room);
   const players = [...room.players.values()];
@@ -286,7 +362,7 @@ async function finish(room, winnerKey, reason = 'win') {
     writes.push(Account.updateOne({ _id: player.accountId }, [{ $set: { wins: { $add: [{ $ifNull: ['$wins', 0] }, winner ? 1 : 0] }, losses: { $add: [{ $ifNull: ['$losses', 0] }, winner || draw ? 0 : 1] }, rating: { $max: [0, { $add: [{ $ifNull: ['$rating', 1000] }, winner ? 20 : draw ? 0 : -8] }] } } }]).catch(error => console.error('Could not update player stats', error.message)));
   }
   await Promise.all(writes);
-  room.result = { coinBet: room.coinBet || 0, pot: (room.coinBet || 0) * room.players.size, winnerName: room.winnerName, reason, stake: room.stake, game: room.game, scores: Object.fromEntries(room.scores) };
+  room.result = { coinBet: room.coinBet || 0, pot: (room.coinBet || 0) * room.players.size, winnerName: room.winnerName, reason, stake: room.stake, game: room.game, scores: publicScores(room) };
   io.to(room.code).emit('match:finished', room.result);
   broadcast(room);
 }
@@ -358,7 +434,7 @@ function resolveRound(room) {
     room.history.push({ moves: roundMoves.map(({ player, move }) => ({ player: player.name, move })), outcome });
     const winsNeeded = Math.ceil(room.bestOf / 2);
     const seriesWinner = active.find(player => (room.scores.get(player.key) || 0) >= winsNeeded);
-    const resultData = { round: room.round, moves: roundMoves.map(({ player, move }) => ({ name: player.name, move })), outcome, target, scores: Object.fromEntries(room.scores), scoreboard: [...room.players.values()].map(player => ({ name: player.name, score: room.scores.get(player.key) || 0 })) };
+    const resultData = { round: room.round, moves: roundMoves.map(({ player, move }) => ({ name: player.name, move })), outcome, target, scores: publicScores(room), scoreboard: [...room.players.values()].map(player => ({ name: player.name, score: room.scores.get(player.key) || 0 })) };
     room.round++; room.moves.clear();
     io.to(room.code).emit('round:result', resultData);
     if (seriesWinner) return finish(room, seriesWinner.key);
@@ -401,7 +477,7 @@ function rate(socket, event) {
   socket.data.events.push(now); return true;
 }
 
-io.on('connection', socket => {
+if(!sharedMode)io.on('connection', socket => {
   socket.onAny(event => { if (!rate(socket, event)) socket.disconnect(true); });
   socket.on('room:create', ({ name, game, stake, bestOf = 1, bot = false, coinBet = 0 } = {}) => {
     name = cleanName(name); stake = bot ? '' : cleanStake(stake);
@@ -430,6 +506,7 @@ io.on('connection', socket => {
     }
     if (room.coinBet > 0 && (!socket.data.accountId || [...room.players.values()].some(p => String(p.accountId) === String(socket.data.accountId) && p.key !== playerKey))) return tellError(socket, 'Coin rooms need a different signed-in account for each player.');
     let player = playerKey && room.players.get(playerKey);
+    if(player&&room.coinBet>0&&String(player.accountId)!==String(socket.data.accountId))return tellError(socket,'Coin room reconnect requires the original account.');
     if (player && player.socketId && player.socketId !== socket.id) return tellError(socket, 'Энэ тоглогч аль хэдийн холбогдсон байна.');
     if (!player && (room.status !== 'lobby' || room.players.size >= (room.game === 'rps' || room.game === 'count' || room.game === 'guess' || room.coinBet > 0 || room.bot ? 2 : MAX_PLAYERS))) return tellError(socket, 'Өрөө дүүрсэн эсвэл тоглолт эхэлсэн байна.');
     if (socket.data.roomCode && socket.data.roomCode !== code) leaveRoom(socket, true);
@@ -511,30 +588,50 @@ function leaveRoom(socket, permanent) {
   }
 }
 
-setInterval(() => {
+if(!sharedMode)setInterval(() => {
   for (const [code, room] of rooms) {
     if (room.status === 'finished' && Date.now() - room.finishedAt > 60 * 60 * 1000) rooms.delete(code);
     else if (room.status === 'lobby' && (room.players.size === 0 || (room.lastActivity && Date.now() - room.lastActivity > 30 * 60 * 1000))) rooms.delete(code);
   }
 }, 10 * 60 * 1000).unref();
 
-async function connectMongo(attempt = 0) {
-  try {
-    await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
-    await CoinPot.init();
-    for (const pot of await CoinPot.find({ state: 'held' }).lean()) await settlePot(pot._id);
-    walletReady = true;
-    console.log('MongoDB connected; coin wallet ready.');
-  } catch (error) {
-    const authFailed = error.codeName === 'AuthenticationFailed' || /bad auth|authentication failed/i.test(error.message);
-    if (authFailed) {
-      console.error('MongoDB Atlas rejected the database credentials. Check the Atlas Database Access user, password, and URI encoding in hand-games/.env.');
-      return;
-    }
-    console.error(`MongoDB connection unavailable (${error.codeName || error.name || 'connection error'}).`);
-    const delay = Math.min(30_000, 1_000 * (2 ** Math.min(attempt, 5)));
-    const retry = setTimeout(() => connectMongo(attempt + 1), delay);
-    retry.unref();
+export async function ensureBackend(){
+  if(bootstrapPromise)return bootstrapPromise;
+  bootstrapPromise=(async()=>{
+    if(!process.env.MONGODB_URI)throw new Error('MONGODB_URI is required.');
+    await mongoose.connect(process.env.MONGODB_URI,{serverSelectionTimeoutMS:5000,maxPoolSize:sharedMode?5:10,minPoolSize:0,maxIdleTimeMS:60000});
+    await Promise.all([CoinPot.init(),Match.init()]);
+    if(sharedMode){
+      sharedStore=createSharedRealtimeStore(mongoose.connection,io);await sharedStore.init();
+    }else for(const pot of await CoinPot.find({state:'held',runtime:{$ne:'shared'}}).lean())await settlePot(pot._id);
+    walletReady=true;console.log('MongoDB connected; coin wallet ready.');
+  })().catch(error=>{bootstrapPromise=null;throw error;});
+  return bootstrapPromise;
+}
+export async function ensureRealtime(){
+  await ensureBackend();if(!sharedMode)return;
+  if(realtimePromise)return realtimePromise;
+  realtimePromise=(async()=>{
+    const packets=mongoose.connection.db.collection('handplay_socket_events');
+    await packets.createIndex({createdAt:1},{expireAfterSeconds:60});
+    io.adapter(createAdapter(packets,{addCreatedAtField:true}));
+    sharedGames=installSharedGames({io,store:sharedStore,Account,Match,wallet:{grantDaily,settlePot,reservePot},authenticate});
+    installSharedConversations({io,store:sharedStore,authenticate});
+    let ticking=false;
+    sharedTimer=setInterval(async()=>{
+      if(ticking||!io.engine.clientsCount||mongoose.connection.readyState!==1)return;
+      ticking=true;try{await sharedGames.tick();}catch{console.error('Shared room deadline processing failed; retrying.');}finally{ticking=false;}
+    },250);sharedTimer.unref();
+  })().catch(error=>{realtimePromise=null;throw error;});
+  return realtimePromise;
+}
+export async function runMaintenance(){await ensureRealtime();if(!sharedGames)throw new Error('Shared realtime is required.');for(let i=0;i<10;i++)await sharedGames.tick();return {ok:true};}
+async function connectMongo(attempt=0){
+  try{await (sharedMode?ensureRealtime():ensureBackend());}
+  catch(error){
+    const authFailed=error.codeName==='AuthenticationFailed'||/bad auth|authentication failed/i.test(error.message);
+    console.error(authFailed?'MongoDB Atlas rejected database credentials.':'MongoDB unavailable; retrying connection.');
+    if(!authFailed){const retry=setTimeout(()=>connectMongo(attempt+1),Math.min(30000,1000*2**Math.min(attempt,5)));retry.unref();}
   }
 }
 
@@ -545,8 +642,10 @@ server.on('error', error => {
   console.error(`Game server could not listen on port ${PORT}: ${error.message}`);
   process.exitCode = 1;
 });
-server.listen(PORT, () => {
+if(standalone)server.listen(PORT, () => {
   console.log(`Game server listening at http://localhost:${PORT} (allowed website origin: ${ORIGIN})`);
   if (process.env.MONGODB_URI) void connectMongo();
   else console.warn('MONGODB_URI is unset; account services and match persistence are unavailable.');
 });
+
+export default server;

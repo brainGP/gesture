@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { Server } from 'socket.io';
+import { io as client } from 'socket.io-client';
+import { installConversationRooms } from '../lib/conversation-rooms.js';
+
+test('private conversation rooms authenticate, isolate text, bound membership and reject expired/revoked sessions',async t=>{
+ const server=createServer(),io=new Server(server);let now=100000;
+ const accounts=new Map(['Alice','Bob','Carol','Other'].map(name=>[name,{_id:name,displayName:name}]));
+ const rooms=installConversationRooms(io,async request=>accounts.get(request.headers['x-test-account']),{now:()=>now});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url=`http://127.0.0.1:${server.address().port}/conversation`;
+ t.after(async()=>{rooms.close();await new Promise(resolve=>io.close(resolve));});
+ const connect=async name=>{
+  const socket=client(url,{extraHeaders:{'x-test-account':name},transports:['websocket'],reconnection:false,autoConnect:false});
+  t.after(()=>socket.disconnect());
+  await new Promise((resolve,reject)=>{socket.once('connect',resolve);socket.once('connect_error',reject);socket.connect();});return socket;
+ };
+ await assert.rejects(connect('Unknown'),/бүртгэл/);
+ const [alice,bob,carol,other]=await Promise.all(['Alice','Bob','Carol','Other'].map(connect));
+ const request=(socket,event,input={})=>new Promise((resolve,reject)=>socket.timeout(2000).emit(event,input,(error,data)=>error?reject(error):resolve(data)));
+ const created=await request(alice,'conversation:create');assert.match(created.room.code,/^\d{6}$/);
+ assert.match((await request(alice,'conversation:message',{text:'Too early'})).error,/хүлээнэ/);
+ assert.match((await request(bob,'conversation:join',{code:'abc'})).error,/олдсонгүй/);
+ const joined=await request(bob,'conversation:join',{code:created.room.code});assert.deepEqual(joined.room.members,['Alice','Bob']);
+ assert.match((await request(carol,'conversation:join',{code:created.room.code})).error,/хоёр хүн/);
+ await request(other,'conversation:create');let leaked=false;other.on('conversation:message',()=>leaked=true);
+ const received=new Promise(resolve=>bob.once('conversation:message',resolve));
+ const acknowledged=await request(alice,'conversation:message',{text:'Сайн уу',code:'spoof',name:'Spoof'});assert.equal(acknowledged.ok,true);
+ const message=await received;assert.equal(message.text,'Сайн уу');assert.equal(message.name,'Alice');assert.equal(message.id,acknowledged.id);
+ await new Promise(resolve=>setTimeout(resolve,30));assert.equal(leaked,false);
+ assert.match((await request(carol,'conversation:message',{text:'intrusion',code:created.room.code})).error,/холболт/);
+ assert.ok((await request(alice,'conversation:message',{text:'x'.repeat(2001)})).error);
+ assert.ok((await request(alice,'conversation:message',{text:'bad\u0001'})).error);
+ await request(bob,'conversation:leave');assert.ok((await request(alice,'conversation:message',{text:'Alone'})).error);
+ assert.equal((await request(carol,'conversation:join',{code:created.room.code})).room.members.length,2);
+ now+=31*60*1000;assert.ok((await request(alice,'conversation:message',{text:'Expired'})).error);
+ const fresh=await request(other,'conversation:create');assert.ok(fresh.room.code);
+ accounts.delete('Other');const disconnected=new Promise(resolve=>other.once('disconnect',resolve));other.emit('conversation:create',{},()=>{});await disconnected;
+});
