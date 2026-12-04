@@ -377,7 +377,7 @@ export default function SignLearningClient() {
             <input id="sign-gloss" required disabled={capturing || busy} className="text-field" maxLength={100} value={gloss} onChange={event => setGloss(event.target.value)} placeholder="For example: Hello"/>
             <p className="sign-help">Use a word or a whole phrase. Both meanings are saved with the same movement.</p>
           </div>
-          <div className="sign-capture"><h2 className="sign-step-title">2. Show your gesture</h2><p className="sign-help">Use one or both hands — the camera detects them automatically. After the countdown, perform the whole movement. Recording lasts 5 seconds. Keep the whole movement inside the frame; wait until the recording ends.</p>
+          <div className="sign-capture"><h2 className="sign-step-title">2. Show your gesture</h2><p className="sign-help">Use one or both hands — the camera detects them automatically. After the countdown, perform the whole movement. Recording lasts 5 seconds. Show one complete sign naturally; if it is short, repeat the same complete movement with a clear return to its starting position. Avoid adding a different sign. Keep both the start and end inside the frame.</p>
             <div className="sign-camera" style={{aspectRatio:cameraAspectRef.current}}>
               <video ref={videoRef} className="sign-video" autoPlay playsInline muted aria-label="Local sign contribution camera preview"/>
               <canvas ref={canvasRef} className="sign-canvas" aria-hidden="true"/>

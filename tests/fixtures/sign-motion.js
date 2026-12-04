@@ -11,3 +11,8 @@ export function motionFrames({ count=50, hands=1, movement='still', shape=0, noi
     return {handedness:h?'Right':'Left',handednessScore:.98,worldPoints,points:points.map(p=>[.5+(p[0]-.5)*scale+dx+offset+h*.25+random()*noise,.5+(p[1]-.5)*scale+random()*noise,p[2]+random()*noise])};
   })}));
 }
+
+export function repeatedMotionFrames(count=5,hands=1){
+  const one=motionFrames({count:31,step:1000/30,movement:'wave',hands,shape:.5});
+  return Array.from({length:count*30+1},(_,i)=>({...one[i%30],timeMs:i*1000/30}));
+}

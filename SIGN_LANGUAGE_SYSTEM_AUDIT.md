@@ -110,3 +110,17 @@ Maintenance reset was requested explicitly: dry-run found 10 private Learn recor
 Resolved deployment blockers: process-local cloud rooms, startup-wide shared-pot refunds, different-instance broadcasts, reconnect state and oversized sign-list responses. Security additions: shared event/handshake rate limits, per-event session checks, coin reconnect ownership, resume-key redaction and authenticated maintenance. Remaining risks: real Vercel upgrade/reconnect, Atlas permissions/network and Gmail delivery require external verification; best-effort broadcasts can be lost, chat has no replay. Broker stores text transiently with TTL. Existing dependency audit reports 5 high findings; no claim of a clean security audit. No real camera/recognition accuracy change or measurement.
 
 Validation: Node24.23.0 full suite **66/66 passed**; independent-server kill/rejoin, atomic coin settlement/refund and private API pagination on temporary Mongo replica set. Production Webpack build, Vercel CLI68.5.0 Turbopack build and generated routing/runtime/duration checks passed. Chromium159 synthetic Learn and Conversation fixtures passed; production HTTP smoke passed including same-origin API and camera/security headers. Initial sandbox listeners were blocked (EPERM), then tests ran with permission. A shared fixture initially raced stake acceptance against ready and timed out; corrected ordering passed in the full run. No synthetic results are webcam accuracy. Local Vercel dev with synthetic project ID returned PROJECT_UNAUTHORIZED; live deployment, actual phone, Atlas production access and Gmail delivery remain unverified. No real secrets bundled or live data changed.
+
+
+## Live conversation latency — 2026-12-04
+
+Resolved measured sources of latency: matching started only after >=1.2s plus quiet endpoint, repeated demonstrations were compared as a single long clip, and template matching shared the camera/UI thread. New early endpoint probes, verified-cycle derivation and recognition worker address these. No model-quality or real-world accuracy claim.
+
+Remaining limitations: cycle extraction requires >=3 consistent closed repetitions; irregular/noncyclic demonstrations remain full templates. Repetition can carry linguistic meaning, which this heuristic cannot infer. Some common prefixes must wait for distinguishing motion; early insertion cannot predict future movement. Quiet endpoint remains required (180ms plus repeated evidence), so this is not zero-latency arbitrary continuous sign translation. Fixed hand-only features/thresholds need physical-camera negative and held-out tests. Main-thread fallback can still block during matching; synchronous MediaPipe inference itself remains on UI thread. No network frame upload or raw video introduced.
+
+Validation and benchmark results: see the 2026-12-04 implementation evidence in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md. No database migration or live-data mutation.
+
+
+## Simple camera-to-sentence surface — 2026-12-04
+
+Simplified the translator surface to remove competing game branding, large chat history, mode tabs, duplicate captions and manual finish from the primary workflow. Retained explicit camera start, feedback/error states, labels/focus targets, editable text and all secondary conversation actions. Existing recognition/accuracy limitations remain. No data/model/backend changes in this UI phase.

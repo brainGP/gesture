@@ -150,3 +150,19 @@ Learn storage inventory: only `signcontributions`, including private/community s
 Production now supports one Vercel project: `pages/api/[...path].js` delegates to lazy `handleApi`; `api/realtime.js` exports the native Node HTTP server. `ensureBackend`/`ensureRealtime` avoid DB/listen side effects during build. `lib/shared-realtime-store.js` provides transactionally persisted rooms and rate counters; `shared-games.js`/`shared-conversations.js` implement shared lifecycle; official Mongo adapter broadcasts across instances. Local standalone memory handlers remain available. Clients use `lib/client-server.js` for same-origin websocket transport, heartbeat and rejoin. Runtime Node24, maxDuration300, daily authenticated maintenance. See deploy/VERCEL.md for collections, deadlines and envs.
 
 Validation: Node24.23.0 full suite **66/66 passed**; independent-server kill/rejoin, atomic coin settlement/refund and private API pagination on temporary Mongo replica set. Production Webpack build, Vercel CLI68.5.0 Turbopack build and generated routing/runtime/duration checks passed. Chromium159 synthetic Learn and Conversation fixtures passed; production HTTP smoke passed including same-origin API and camera/security headers. Initial sandbox listeners were blocked (EPERM), then tests ran with permission. A shared fixture initially raced stake acceptance against ready and timed out; corrected ordering passed in the full run. No synthetic results are webcam accuracy. Local Vercel dev with synthetic project ID returned PROJECT_UNAUTHORIZED; live deployment, actual phone, Atlas production access and Gmail delivery remain unverified. No real secrets bundled or live data changed.
+
+
+## Live conversation latency — 2026-12-04
+
+`lib/signs/recognition.js` now uses recognition version `personal-image-dtw-v3-live`. `repeatedCycle` derives one real, medoid-selected complete cycle only when at least three cycles have agreeing recurrence, meaningful excursion, return-to-start and DTW consistency. Retain the full template; max 500 templates (50 labels × 5 examples × full/cycle). No saved-schema change. `prepareSequence` caches motion ranges/excursion. `recognizeSequence(..., early=true)` checks complete trajectory, endpoint, stricter distance/margin and shared-prefix competitors.
+
+`live-session.js` exposes probes after >=360ms, >=10 frames, >=180ms quiet, >=120ms since prior probe. `live-recognizer.js` requires two same-label probes >=120ms apart; accepted early result locks the existing held-pose/re-arm lifecycle. Existing 1200ms/650ms or 4900ms completion stays as fallback. Missing tracking resets evidence.
+
+`recognition.worker.js` owns dictionary and live matching. `recognition-client.js` uses one in-flight + one newest queued frame, explicit finish after queued frame, generation checks and termination on dictionary/account replacement. Worker load failure has an explicit main-thread fallback; runtime failure is surfaced and stops camera. Model detection/drawing remain in the existing camera hook on the main thread. Matching worker is separate from MediaPipe model execution. Conversation updates text directly and exposes processing mode/cycle count/local timing only inside diagnostics.
+
+Validation and benchmark results: see the 2026-12-04 implementation evidence in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md. No database migration or live-data mutation.
+
+
+## Simple camera-to-sentence surface — 2026-12-04
+
+Conversation JSX/CSS now uses a compact header, camera and editable live sentence as the default two-panel view (stacked on phones). The duplicate video caption, prominent chat history and mode selection were removed from the default surface. Existing local/online text room/history/reply/send controls remain under a closed native details disclosure. Recognition worker, dictionary loading and insertion logic are reused unchanged.

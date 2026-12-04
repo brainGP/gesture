@@ -108,3 +108,17 @@ Reset only Learn's existing collection, preserving all application code, account
 Selected official Mongo adapter + Atlas transactions over an additional Redis service: reuses existing credentials and supports broadcast plus durable room lifecycle. Vercel native Node WebSocket server export with websocket-only clients follows current official docs; bounded function lifetimes require heartbeat/rejoin. Keep memory mode for standalone/offline development, explicitly separate from shared production authority. No model, codec or recognition changes. DB events are temporary transport, not chat history. Details and official references in deploy/VERCEL.md.
 
 Validation: Node24.23.0 full suite **66/66 passed**; independent-server kill/rejoin, atomic coin settlement/refund and private API pagination on temporary Mongo replica set. Production Webpack build, Vercel CLI68.5.0 Turbopack build and generated routing/runtime/duration checks passed. Chromium159 synthetic Learn and Conversation fixtures passed; production HTTP smoke passed including same-origin API and camera/security headers. Initial sandbox listeners were blocked (EPERM), then tests ran with permission. A shared fixture initially raced stake acceptance against ready and timed out; corrected ordering passed in the full run. No synthetic results are webcam accuracy. Local Vercel dev with synthetic project ID returned PROJECT_UNAUTHORIZED; live deployment, actual phone, Atlas production access and Gmail delivery remain unverified. No real secrets bundled or live data changed.
+
+
+## Live conversation latency — 2026-12-04
+
+Research-first decision: keep browser template DTW and add conservative cycle derivation + endpoint spotting rather than a neural temporal model or speculative prefix-to-word output. Raw landmark records stay byte-identical. Three coherent cycles and verified return-to-start reject monotonic sweeps and one long wave; medoid preserves an observed motion instead of averaging away detail. Retaining the full template supports recordings that cannot be segmented safely. This cannot infer whether repetition itself changes a sign's meaning.
+
+Move dictionary preparation and matching to a module Web Worker, with explicit fallback and bounded newest-frame backpressure. Google documents synchronous web MediaPipe processing; this work deliberately moves matching only, preserving the working camera/model pipeline. Sensor-time output gains come primarily from removing unnecessary endpoint waiting, not claims of faster model inference. Source: https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker?tab=Web . Online spotting/noisy boundaries: https://jmlr.org/papers/v15/nguyendinh14a.html ; keypoint DTW: https://arxiv.org/abs/1906.12171 . These papers motivate choices; their measured results are not transferred to this project.
+
+Validation and benchmark results: see the 2026-12-04 implementation evidence in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md. No database migration or live-data mutation.
+
+
+## Simple camera-to-sentence surface — 2026-12-04
+
+Use progressive disclosure with native details instead of deleting working online/typed conversation functionality. One editable sentence is the primary output; avoid rendering the same sentence both over the camera and in a competing chat panel. Camera/worker lifecycle, explicit online sends, private dictionaries and auto-insertion semantics remain unchanged.

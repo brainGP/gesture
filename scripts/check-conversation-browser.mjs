@@ -10,7 +10,7 @@ import { io as socketClient } from 'socket.io-client';
 import { installConversationRooms } from '../lib/conversation-rooms.js';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const port=18191,url=`http://127.0.0.1:${port}`;
-const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{cwd:new URL('..',import.meta.url),stdio:'ignore'});
+const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{cwd:process.env.CONVERSATION_TEST_DIR||new URL('..',import.meta.url),stdio:'ignore'});
 let browser,remotePeer;
 const remoteHttp=createServer(),remoteIo=new Server(remoteHttp,{cors:{origin:url,credentials:true}});
 const remoteRooms=installConversationRooms(remoteIo,async()=>({_id:'fixture-account',displayName:'Online tester'}));
@@ -23,7 +23,7 @@ try{
  const frames=motionFrames(),sample=encodeSampleV2(frames,{configuration:{requiredHands:'auto',hand:'either'},durationMs:5000,completed:true,reviewed:true,variation:'natural',createdAt:'2026-12-03T00:00:00Z',aspectRatio:4/3});
  await page.addInitScript(({points})=>{
   window.__cameraMode='denied';window.__handCount=1;window.__shape=0;window.__stopped=0;
-  window.__fixtureVision={FilesetResolver:{forVisionTasks:async()=>({})},HandLandmarker:{createFromOptions:async()=>({close(){},detectForVideo(){return {landmarks:window.__handCount?[points.map((p,j)=>({x:p[0],y:p[1]-(j>0&&j%4===0?window.__shape*.1:0),z:p[2]+(j>0&&j%4===0?window.__shape*.06:0)}))]:[],handedness:window.__handCount?[[{categoryName:'Left',score:.98}]]:[]};}})}};
+  window.__fixtureVision={FilesetResolver:{forVisionTasks:async()=>({})},HandLandmarker:{createFromOptions:async()=>({close(){},detectForVideo(){window.__firstDetectAt??=performance.now();return {landmarks:window.__handCount?[points.map((p,j)=>({x:p[0],y:p[1]-(j>0&&j%4===0?window.__shape*.1:0),z:p[2]+(j>0&&j%4===0?window.__shape*.06:0)}))]:[],handedness:window.__handCount?[[{categoryName:'Left',score:.98}]]:[]};}})}};
   Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
    if(window.__cameraMode==='denied')throw new DOMException('Denied','NotAllowedError');
    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const ctx=canvas.getContext('2d');
@@ -39,7 +39,7 @@ try{
  // Bridge the production websocket-only client to an isolated Socket.IO server.
  await page.routeWebSocket('**/socket.io/**',route=>{
   const incoming=new URL(route.url());
-  const upstream=new WebSocket(`ws://127.0.0.1:18192${incoming.pathname}${incoming.search}`),queued=[];
+  const upstream=new WebSocket(`ws://127.0.0.1:18192${incoming.pathname.replace('/api/realtime/socket.io','/socket.io')}${incoming.search}`),queued=[];
   route.onMessage(message=>{if(upstream.readyState===WebSocket.OPEN)upstream.send(message);else queued.push(message);});
   upstream.addEventListener('open',()=>queued.splice(0).forEach(message=>upstream.send(message)));
   upstream.addEventListener('message',event=>route.send(event.data));
@@ -47,10 +47,11 @@ try{
   route.onClose(()=>upstream.close());
  });
  let patched=false;
- await page.route('**/_next/static/chunks/app/conversation/*.js',async route=>{
+ await page.route('**/_next/static/chunks/**',async route=>{
   const response=await route.fetch();let body=await response.text();
-  const expression=/(let\{FilesetResolver:\w+,HandLandmarker:\w+\}=)(await Promise\.all\(\[.*?\]\)\.then\(\w+\.bind\(\w+,\d+\)\))/;
-  assert.match(body,expression,'Webpack import shape changed; adjust fixture substitution.');
+  if(!body.includes('Камерын хэсэг нээгдсэнгүй')){await route.fulfill({response});return;}
+  const expression=/(let\{FilesetResolver:\w+,HandLandmarker:\w+\}=)(await (?:Promise\.all\(\[.*?\]\)\.then\(\w+\.bind\(\w+,\d+\)\)|\w+\.A\(\d+\)))/;
+  assert.match(body,expression,'Camera import shape changed; adjust fixture substitution.');
   body=body.replace(expression,'$1window.__fixtureVision');patched=true;
   await route.fulfill({response,body,headers:{...response.headers(),'content-type':'application/javascript'}});
  });
@@ -59,18 +60,26 @@ try{
  signedIn=true;await page.getByRole('button',{name:'Дохиогоо шинэчлэх'}).click();
  await page.getByRole('button',{name:'Камер асаах',exact:true}).click();await page.getByRole('alert').filter({hasText:'Камерын зөвшөөрөл'}).waitFor();assert.ok(patched);
  await page.evaluate(()=>window.__cameraMode='allowed');await page.getByRole('button',{name:'Камер асаах',exact:true}).click();
- await page.waitForFunction(()=>document.querySelector('#conversation-sentence')?.value==='Сайн уу');await page.waitForTimeout(1800);
+ await page.waitForFunction(()=>document.querySelector('#conversation-sentence')?.value==='Сайн уу');
+ const firstWordMs=await page.evaluate(()=>performance.now()-window.__firstDetectAt);
+ assert.ok(firstWordMs<1200,`Synthetic static first-word latency ${firstWordMs}ms`);
+ assert.match(await page.locator('.sign-diagnostics').textContent(),/Танилт тусдаа worker/);
+ console.log(`Synthetic browser camera-start-to-word: ${firstWordMs.toFixed(1)}ms (worker active; not physical-camera latency).`);
+ await page.waitForTimeout(1800);
  assert.equal(await page.locator('#conversation-sentence').inputValue(),'Сайн уу');assert.equal(await page.getByRole('button',{name:'Үгийг нэмэх'}).count(),0);
  await page.screenshot({path:'/tmp/hand-games-conversation-desktop.png',fullPage:true});
  await page.evaluate(()=>window.__shape=2);
  await page.waitForFunction(()=>document.querySelector('#conversation-sentence')?.value==='Сайн уу Баяртай');
  await page.waitForTimeout(1400);assert.equal(await page.locator('#conversation-sentence').inputValue(),'Сайн уу Баяртай');
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.ok((await page.locator('#conversation-sentence').boundingBox()).height<=200,'Phone sentence area should leave space for camera and controls.');
  await page.screenshot({path:'/tmp/hand-games-conversation-mobile.png',fullPage:true});await page.setViewportSize({width:1280,height:960});
  await page.getByRole('button',{name:'Буцаах',exact:true}).click();
  const release=async()=>{await page.evaluate(()=>window.__handCount=0);await page.waitForTimeout(850);await page.evaluate(()=>{window.__shape=0;window.__handCount=1;});};
  await release();await page.waitForFunction(()=>document.querySelector('#conversation-sentence')?.value==='Сайн уу Сайн уу');
  await page.getByRole('button',{name:'Буцаах',exact:true}).click();assert.equal(await page.locator('#conversation-sentence').inputValue(),'Сайн уу');
+ assert.equal(await page.locator('.conversation-extras').getAttribute('open'),null);
+ await page.getByText('Бичгээр болон онлайнаар ярилцах',{exact:true}).click();
  await page.locator('#conversation-sentence').fill('Зассан өгүүлбэр');await page.getByRole('button',{name:'Илгээх',exact:true}).click();await page.getByRole('log').getByText('Зассан өгүүлбэр').waitFor();
  await page.locator('#conversation-reply').fill('Сайн байна');await page.getByRole('button',{name:'Хариулт илгээх'}).click();await page.getByRole('log').getByText('Сайн байна').waitFor();
  await page.getByLabel('Үг нэмэх хэл').selectOption('en');await release();await page.waitForFunction(()=>document.querySelector('#conversation-sentence')?.value==='Hello');

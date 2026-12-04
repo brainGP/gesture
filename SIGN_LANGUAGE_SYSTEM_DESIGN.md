@@ -125,3 +125,17 @@ The user requested a fresh Learn dataset. Only existing Learn documents are dele
 Reuse existing Atlas for distributed room state, transactionally atomic wallet/results and official Mongo adapter change-stream broadcasts. Store durable deadlines rather than relying on instance timers; reconnect reloads snapshots. No Redis or new sign database. Personal sign formats/normalization/inference are unchanged. Private lists return ownerId plus bounded cursor pages (~3MiB); loaders enforce account identity and reject invalid/repeated cursors. Conversation text is explicit-send only; transient broker records are TTL-managed, with no durable message replay.
 
 Validation: Node24.23.0 full suite **66/66 passed**; independent-server kill/rejoin, atomic coin settlement/refund and private API pagination on temporary Mongo replica set. Production Webpack build, Vercel CLI68.5.0 Turbopack build and generated routing/runtime/duration checks passed. Chromium159 synthetic Learn and Conversation fixtures passed; production HTTP smoke passed including same-origin API and camera/security headers. Initial sandbox listeners were blocked (EPERM), then tests ran with permission. A shared fixture initially raced stake acceptance against ready and timed out; corrected ordering passed in the full run. No synthetic results are webcam accuracy. Local Vercel dev with synthetic project ID returned PROJECT_UNAUTHORIZED; live deployment, actual phone, Atlas production access and Gmail delivery remain unverified. No real secrets bundled or live data changed.
+
+
+## Live conversation latency — 2026-12-04
+
+Pipeline: saved v1/v2/v3 examples → worker-local dictionary with original full sequence + conservatively verified representative cycle → observed camera frames → bounded worker queue → live session endpoint probes → whole-motion/endpoint and ambiguity gates → two stable predictions → direct transcript insertion. Keep existing late-completion path for ambiguous/unmatched early probes. Reject partial displacement and partial finger articulation using cached normalized range/excursion plus endpoint checks; do not lower final .3/.055 acceptance/margin. Early thresholds are stricter (.22/.075). Shared-prefix competitors block premature early words.
+
+Derived cycles/profile exist only in page/worker memory and are rebuilt from current private records. Keep source landmarks, timestamps, codecs and storage intact. Load/stop/logout/disposal invalidate stale worker results. Worker prepares data and compares templates; camera MediaPipe/GPU lifecycle remains reused. Diagnostics distinguish comparison CPU time, observation duration, and worker round-trip; none is a recognition probability.
+
+Validation and benchmark results: see the 2026-12-04 implementation evidence in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md. No database migration or live-data mutation.
+
+
+## Simple camera-to-sentence surface — 2026-12-04
+
+Default workflow: load private Learn signs → choose MN/EN text → enable camera → recognized labels append directly into the editable sentence. Undo, clear and full-screen presentation are visible; no per-word approval or send action is needed for local translation. Local typed conversation and online rooms are secondary disclosures. Technical diagnostics/manual-finish are under a separate help disclosure. This joins recognized saved labels; it does not add grammar translation or arbitrary unseen-sign recognition.

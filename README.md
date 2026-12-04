@@ -64,7 +64,7 @@ Next.js дээрх Монгол/Англи хэлний UI-тай, олон тө
 
 Phase 1 capture quality, versioned samples, individual repetition review/retry, and local diagnostics are implemented; a later user-approved follow-up now implements personal template matching and conversation; physical-camera calibration remains pending. Start with [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md), then [audit](SIGN_LANGUAGE_SYSTEM_AUDIT.md), [design](SIGN_LANGUAGE_SYSTEM_DESIGN.md), [implementation plan](SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md), and [technical decisions](SIGN_LANGUAGE_TECH_DECISIONS.md). These distinguish the existing community recording/review foundation from the proposed private dictionary. Gmail OTP delivery is implemented; completed evidence-based cleanup is recorded in the audit; GMAIL_USER and GMAIL_APP_PASSWORD configure the Gmail delivery path; save .env and restart the backend after changes.
 
-Phase 1 validation and exact thresholds are in [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) and [the implementation evidence](SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md#phase-1-evidence--2026-12-03). Local diagnostics are inside the camera panel; they are not sign-recognition accuracy. Reproduce pure module timings with `node scripts/measure-sign-capture.mjs`. Optional browser checks require external Playwright via `PLAYWRIGHT_MODULE` and a local Chromium installation; build with Webpack first, then run `node scripts/check-sign-capture-browser.mjs`. The browser script uses fixtures and cannot validate physical camera accuracy.
+Phase 1 validation and exact thresholds are in [PROJECT_ARCHITECTURE.md](PROJECT_ARCHITECTURE.md) and [the implementation evidence](SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md#phase-1-evidence--2026-12-03). Local diagnostics are inside the camera panel; they are not sign-recognition accuracy. Reproduce pure module timings with `node scripts/measure-sign-capture.mjs`. Optional browser checks require external Playwright via `PLAYWRIGHT_MODULE` and a local Chromium installation; create a production build first, then run `node scripts/check-sign-capture-browser.mjs`. The browser script uses fixtures and cannot validate physical camera accuracy.
 
 Цэвэрлэгээ: ашиглагдахгүй хуучин rules хуулбар, дүрсний CSS болон Card туслах кодыг хассан. Ашиглаж байгаа runtime файл, гарын зураг, тест, Phase 1 код болон баримтжуулалтыг хадгалсан. Дэлгэрэнгүйг [cleanup audit](SIGN_LANGUAGE_SYSTEM_AUDIT.md#authorized-cleanup--2026-12-03)-аас харна уу.
 
@@ -105,3 +105,15 @@ Conversation нь үг бүр дээр асуухгүй: дохио → тани
 2026-12-03 хэрэглэгчийн хүсэлтээр тухайн тохируулсан MongoDB-ийн Learn 10 хувийн бичлэгийг цэвэрлэсэн; үйлдлийн дараах үлдэгдэл 0. Шинэ дохиогоо Learn дээр хадгалаад Conversation-ийг дахин ачаална уу. Хэрэглэгч, balance, session, тоглолтын collection-д энэ үйлдэл хүрэхгүй.
 
 Зөвхөн тусгайлан хүссэн reset-д ашиглах maintenance хэрэгсэл: `node scripts/reset-learn-data.mjs` нь тоог урьдчилан харуулна; `--apply` нь тухайн мөчийн бүх Learn record ID-г устгана. Энэ нь private/community бүх төлөвт үйлчилнэ, public API биш. Хэвийн ашиглахдаа reset хийх шаардлагагүй.
+
+
+### Conversation-ийн хурдан танилт — 2026-12-04
+
+Хөдөлгөөний төгсгөл тогтвортой таарвал бүтэн урт бичлэг дуусахыг хүлээлгүй текст нэмнэ. Хадгалсан 5 секундийн бичлэг дотор дор хаяж 3 тодорхой ижил мөчлөг байвал нэг бүтэн хөдөлгөөнийг ялгаж харьцуулна; эх бичлэг хэвээр. Давталт тодорхой биш бол бүтэн бичлэгээр харьцуулна. Танилт worker дээр ажиллаж, камерын дүрслэлээс салсан. Conversation → «Тусламж ба танилтын мэдээлэл» хэсгээс worker горим, ялгасан хөдөлгөөний тоо болон хугацааг үзнэ.
+
+Шинэ хувилбарын дараа Conversation-ийг дахин ачаалж, «Дохиогоо шинэчлэх» дарна. Өмнөх Learn өгөгдлийг дахин хадгалах/устгах шаардлагагүй. Нэг дохиогоо бүтнээр нь хийж, төгсгөлд нь түр тогтооно. Learn-д өөр өөр дохио хольж бичихгүй; богино дохиог давтвал эхлэх байрлалд нь тодорхой буцаж давтана. Үг бүр дээр баталгаажуулахгүй, undo/edit хэвээр.
+
+Synthetic sensor-time жишээ: тогтвортой дохио 1200→500ms, нэг секундийн хөдөлгөөн 1680→1320ms. Бодит утасны хурд/accuracy биш. Давтах: `node scripts/measure-live-recognition.mjs`; бүх үр дүн, эрсдэл, тестийн орчин [implementation plan](SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md)-д байна.
+
+
+Conversation-ийн үндсэн дэлгэц одоо камер + шууд үүсэх өгүүлбэртэй. Learn-д хадгалсан Монгол/English утгууд танигдах бүрд өгүүлбэрт дараалан нэмэгдэнэ. Камер асаах → дохиогоо хийх → текстээ харуулах; шаардлагатай бол засах, буцаах, цэвэрлэх боломжтой. Бичгээр хариулах, түүх болон онлайн өрөө «Бичгээр болон онлайнаар ярилцах» хэсэгт, техникийн мэдээлэл тусдаа тусламжид байна. Энэ нь хадгалсан дохионы утгуудыг залгаж харуулдаг; шинэ хэлзүй эсвэл хадгалаагүй дохиог таах загвар нэмээгүй.
