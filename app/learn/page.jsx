@@ -2,8 +2,8 @@ import './learn.css';
 import SignLearningClient from './sign-learning-client';
 
 export const metadata = {
-  title: 'MSL learning lab — Гарын тоглоом',
-  description: 'Learn and contribute Mongolian Sign Language landmark sequences.'
+  title: 'Learn — Handplay',
+  description: 'Record your own gestures with Mongolian and English meanings.'
 };
 
 export default function LearnPage() {

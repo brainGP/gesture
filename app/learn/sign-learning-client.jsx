@@ -3,7 +3,7 @@ import {serverUrl,fetchSignPages} from '@/lib/client-server';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Camera, Check, Hand, Play, RotateCcw, ShieldCheck, Square } from 'lucide-react';
+import { ArrowLeft, Camera, Check, Hand, Play, RotateCcw, Square, ArrowRight, Trash2 } from 'lucide-react';
 import { decodeLandmarkSample, LANDMARK_COUNT, MAX_HANDS } from '@/lib/sign-contributions';
 
 import { associateHands } from '@/lib/signs/features';
@@ -107,6 +107,7 @@ export default function SignLearningClient() {
   const metricsRef = useRef(null);
   const summaryTimerRef = useRef(null);
   const [previewReady, setPreviewReady] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const recordedCount = samples.filter(Boolean).length;
 
   const [cameraOn, setCameraOn] = useState(false);
@@ -122,7 +123,7 @@ export default function SignLearningClient() {
   const stopCamera = useCallback(() => {
     cameraAttemptRef.current += 1;
     cameraBusyRef.current = false;
-    if (captureRef.current) setMessage('Recording cancelled. Your saved repetitions are unchanged.');
+    if (captureRef.current) setMessage('Recording cancelled.');
     if (summaryTimerRef.current) window.clearInterval(summaryTimerRef.current);
     summaryTimerRef.current = null;
     if (captureTimerRef.current) window.clearInterval(captureTimerRef.current);
@@ -142,6 +143,7 @@ export default function SignLearningClient() {
     setCaptureCountdown(0);
     setHandCount(0);
     setPreviewReady(false);
+    setReviewing(false);
     setCameraOn(false);
     setCameraBusy(false);
     setCapturing(false);
@@ -270,6 +272,7 @@ export default function SignLearningClient() {
   function recordSample() {
     if (!cameraOn || captureRef.current || busy) return;
     const slot = selectedSlot;
+    setReviewing(false);
     captureRef.current = true;
     setCapturing(true); setCaptureProgress(0); setError(''); setCaptureCountdown(3);
     let countdown = 3;
@@ -296,7 +299,8 @@ export default function SignLearningClient() {
             } else {
               setSamples(current => updateRepetition(current,slot,sample));
               setSampleIssues(current => ({...current,[slot]:''}));
-              setMessage('Recording ready. Play it back, then save your gesture.');
+              setReviewing(true);
+              setMessage('Recording ready.');
             }
           } catch (captureError) { setSampleIssues(current => ({...current,[slot]:captureError.message})); setError(captureError.message); }
         }
@@ -321,11 +325,11 @@ export default function SignLearningClient() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ meaning, gloss, samples:samples.filter(Boolean) })
       }).then(responseJson);
-      setSamples(emptyRepetitions()); setSampleIssues({}); setSelectedSlot(0);
+      setSamples(emptyRepetitions()); setSampleIssues({}); setSelectedSlot(0); setReviewing(false);
       setMeaning('');
       setGloss('');
 
-      setMessage('Gesture saved to your account.');
+      setMessage('Saved.');
       await refresh();
     } catch (submitError) {
       setError(submitError.message);
@@ -353,60 +357,37 @@ export default function SignLearningClient() {
     }
   }
 
-  return <div className="site-shell">
-    <header className="topbar">
-      <Link className="brand" href="/" aria-label="Back to Hand Games"><span className="brand-mark"><Hand size={18}/></span><span>ГАРЫН<span>ТОГЛООМ</span></span><small>MSL LAB</small></Link>
-      <nav className="top-nav"><Link href="/conversation">ЯРИЛЦАХ</Link><Link href="/">{'← '}{account?.name || 'ARENA'}</Link></nav>
-    </header>
-    <main className="page-wrap sign-page">
-      <section className="sign-hero">
-        <span className="section-index">YOUR GESTURES · ТАНЫ ДОХИО</span>
-        <h1>Your words.<br/><span>Your gestures.</span></h1>
-        <p>Give a movement its Mongolian and English meaning. Record it, watch it back, and save it to your account.</p>
-        <div className="sign-privacy"><ShieldCheck size={16}/> Your camera video stays on this device. Saved gestures are private to your account.</div>
-      </section>
-
-      <section className="sign-section sign-contribute">
-        <ol className="sign-simple-steps"><li><b>1</b> Add the meaning</li><li><b>2</b> Record your gesture</li><li><b>3</b> Watch and save</li></ol>
-        {!account && <div className="sign-auth-note">Sign in to save gestures to your account. <Link href="/">Go to the arena to sign in <ArrowLeft size={13}/></Link></div>}
-        <form className="sign-contribute-grid" onSubmit={submitContribution}>
-          <div className="sign-form">
-            <h2 className="sign-step-title">1. What does your gesture mean?</h2><label className="field-label" htmlFor="sign-meaning">Монгол утга</label>
-            <input id="sign-meaning" className="text-field" disabled={capturing || busy} maxLength={80} required value={meaning} onChange={event => setMeaning(event.target.value)} placeholder="Жишээ: Сайн байна уу"/>
-            <label className="field-label" htmlFor="sign-gloss">English meaning</label>
-            <input id="sign-gloss" required disabled={capturing || busy} className="text-field" maxLength={100} value={gloss} onChange={event => setGloss(event.target.value)} placeholder="For example: Hello"/>
-            <p className="sign-help">Use a word or a whole phrase. Both meanings are saved with the same movement.</p>
-          </div>
-          <div className="sign-capture"><h2 className="sign-step-title">2. Show your gesture</h2><p className="sign-help">Use one or both hands — the camera detects them automatically. After the countdown, perform the whole movement. Recording lasts 5 seconds. Show one complete sign naturally; if it is short, repeat the same complete movement with a clear return to its starting position. Avoid adding a different sign. Keep both the start and end inside the frame.</p>
-            <div className="sign-camera" style={{aspectRatio:cameraAspectRef.current}}>
-              <video ref={videoRef} className="sign-video" autoPlay playsInline muted aria-label="Local sign contribution camera preview"/>
-              <canvas ref={canvasRef} className="sign-canvas" aria-hidden="true"/>
-              {!previewReady && <div className="sign-camera-placeholder"><Camera size={24}/><b>CAMERA IS OFF</b><span>Start the camera to record landmarks locally.</span></div>}
-              {cameraBusy && <div className="sign-camera-placeholder"><span>LOADING HAND TRACKER…</span></div>}
-              {cameraOn && <div className="sign-detection-status" aria-live="polite">{handCount ? `${handCount} ${handCount === 1 ? 'HAND' : 'HANDS'} TRACKED` : 'SHOW YOUR HANDS'}</div>}
-              {capturing && <div className="sign-capture-overlay" aria-live="polite">{captureCountdown ? <><b>{captureCountdown}</b><span>GET READY</span></> : <><b>{captureProgress}%</b><span>REPEAT THE SIGN NATURALLY</span></>}</div>}
-            </div>
-            <div className="sign-capture-controls">
-              {!cameraOn ? <button className="button button-secondary" type="button" disabled={cameraBusy} onClick={startCamera}><Camera size={15}/><span>START CAMERA</span></button> : <button className="button button-secondary" type="button" onClick={() => stopCamera()}><Square size={14}/><span>STOP CAMERA</span></button>}
-              <button className="button button-primary" type="button" disabled={!cameraOn || !handCount || capturing || busy} onClick={recordSample}><span>{capturing ? captureCountdown ? `GET READY ${captureCountdown}` : `CAPTURING ${captureProgress}%` : samples[selectedSlot] ? 'RECORD AGAIN' : 'RECORD GESTURE'}</span><Play size={14}/></button>
-            </div>
-            <p className="sign-quality-feedback" role="status">{cameraOn ? qualityFeedback : 'Start the camera when you are ready.'}</p>
-            <div className="sign-sample-status"><span>{recordedCount ? `${recordedCount} recording${recordedCount>1?'s':''} ready` : 'No recording yet'}</span><button className="sign-reset" type="button" disabled={capturing || busy || !recordedCount} onClick={() => { setSamples(emptyRepetitions()); setSampleIssues({}); setSelectedSlot(0); setMessage('All recordings cleared.'); }}><RotateCcw size={12}/> Clear all</button></div>
-            <details className="sign-extra-takes"><summary>Extra recordings · optional</summary><p className="sign-help">One clear recording is enough to save. For recognition, record 2–3 independent examples of the same gesture at a natural pace, with a small change in distance or angle. You can add up to five takes or retry one take.</p><div className="sign-repetition-list" aria-label="Optional recordings">{samples.map((sample,index) => <div key={index} className={selectedSlot===index?'is-selected':''}>
-              <button type="button" disabled={capturing || busy} aria-pressed={selectedSlot===index} onClick={() => setSelectedSlot(index)}>Repetition {index+1}<small>{sample ? 'Recording ready' : 'Not recorded'}</small></button>
-              <button type="button" disabled={capturing || busy} onClick={() => { setSelectedSlot(index); setMessage(`Repetition ${index+1} selected. Press Record to ${sample?'retry it; the old take stays until a valid replacement is captured':'record it'}.`); }}> {sample?'Retry':'Record'}</button>
-              {sample && <button type="button" aria-label={`Delete repetition ${index+1}`} disabled={capturing || busy} onClick={() => {setSamples(current=>updateRepetition(current,index,null));setSampleIssues(current=>({...current,[index]:''}));setSelectedSlot(index);}}>Delete</button>}
-              {sampleIssues[index] && <p role="alert">Last attempt: {sampleIssues[index]} {sample?'Previous take retained.':''}</p>}
-            </div>)}</div></details>
-            {samples[selectedSlot] && <div className="sign-take-review"><h2 className="sign-step-title">3. Watch and save</h2><LandmarkSequence key={samples[selectedSlot].createdAt} samples={[samples[selectedSlot]]}/><p className="sign-help">Does this show your full gesture? Save it, or record again.</p></div>}
-            <button className="button button-primary sign-save" type="submit" disabled={busy || !account || !recordedCount || capturing || !meaning.trim() || !gloss.trim()}><span>{busy ? 'SAVING…' : 'SAVE GESTURE'}</span><Check size={16}/></button>
-            <details className="sign-diagnostics"><summary>Local camera diagnostics</summary><p>Measurements stay on this device. Quality is tracking coverage, not sign accuracy. Browser frame drops are cumulative playback counters; unsupported counters and memory are unavailable.</p>{diagnostics ? <dl>{[['Detection FPS',diagnostics.detectionFps.toFixed(1)],['Mean MediaPipe time',`${diagnostics.meanDetectionMs.toFixed(2)} ms`],['Landmark processing/drawing',`${diagnostics.recent.processing.meanMs.toFixed(2)} ms/frame`],['Preprocessing/quality checks',`${diagnostics.recent.preprocessing.meanMs.toFixed(2)} ms/frame`],['Recording tick overhead',`${diagnostics.recent.recording.meanMs.toFixed(2)} ms/tick`],['Browser dropped video frames',diagnostics.droppedVideoFrames??'Unavailable'],['Browser JS heap (approximate, whole page)',diagnostics.jsHeapBytes===null?'Unavailable':`${(diagnostics.jsHeapBytes/1048576).toFixed(1)} MiB`]].map(([name,value])=><div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>:<p>Start the camera to measure.</p>}</details>
-          </div>
-        </form>
-      </section>
-
-      <section className="sign-section"><div className="section-heading"><h2>Your saved gestures</h2><p>{mySigns.length} saved</p></div>{mySigns.length ? <div className="sign-lesson-grid">{mySigns.map(sign=><article className="sign-card" key={sign._id}><h3>{sign.meaning}</h3><p>{sign.gloss}</p><LandmarkSequence samples={sign.samples}/></article>)}</div>:<p className="sign-help">Your saved movements and their meanings will appear here. They are only visible to you.</p>}</section>
-      <details className="sign-section sign-community"><summary>Community examples</summary>
+  const stage = reviewing && samples[selectedSlot] ? 3 : cameraOn || capturing ? 2 : 1;
+  return <div className="site-shell learn-shell">
+    <header className="learn-topbar"><Link href="/" aria-label="Back to Hand Games"><ArrowLeft size={17}/></Link><h1>Learn</h1><Link href="/conversation" aria-label="Conversation"><ArrowRight size={17}/></Link></header>
+    <main className="learn-page">
+      <ol className="learn-steps" aria-label="Record a gesture">{['Meaning','Record','Save'].map((label,index)=><li key={label} aria-current={stage===index+1?'step':undefined}><button type="button" disabled={capturing||busy||(index===2&&!recordedCount)} onClick={()=>{if(index===0)document.getElementById('sign-meaning')?.focus();else if(index===1)setReviewing(false);else{setSelectedSlot(samples.findIndex(Boolean));setReviewing(true);}}}><span>{index+1}</span>{label}</button></li>)}</ol>
+      {!account&&<div className="learn-auth"><Link href="/">Sign in <ArrowRight size={14}/></Link></div>}
+      <form className="learn-studio" onSubmit={submitContribution}>
+        <div className="learn-meanings"><label htmlFor="sign-meaning">Монгол утга<input id="sign-meaning" disabled={capturing||busy} maxLength={80} required value={meaning} onChange={event=>setMeaning(event.target.value)} placeholder="Сайн уу"/></label><label htmlFor="sign-gloss">English meaning<input id="sign-gloss" required disabled={capturing||busy} maxLength={100} value={gloss} onChange={event=>setGloss(event.target.value)} placeholder="Hello"/></label></div>
+        <div className="sign-camera learn-camera" style={{aspectRatio:cameraAspectRef.current}}>
+          <video ref={videoRef} className="sign-video" autoPlay playsInline muted aria-label="Local sign contribution camera preview"/>
+          <canvas ref={canvasRef} className="sign-canvas" aria-label="Live hand landmarks"/>
+          {!previewReady&&!reviewing&&<div className="learn-camera-idle"><Hand size={58} strokeWidth={1}/></div>}
+          {reviewing&&samples[selectedSlot]&&<div className="learn-review-surface"><LandmarkSequence key={samples[selectedSlot].createdAt} samples={[samples[selectedSlot]]}/></div>}
+          <div className="learn-camera-top"><span className="learn-camera-state">{capturing?captureCountdown?'Ready':<><i/> REC · 5s</>:reviewing?'Review':cameraOn?<><i/>{handCount||'—'} <Hand size={13}/></>:'5s'}</span>{cameraOn&&<button type="button" className="learn-camera-icon" onClick={stopCamera} aria-label="STOP CAMERA" title="Stop camera"><Square size={15}/></button>}</div>
+          {!cameraOn&&!reviewing&&<div className="learn-camera-center"><button className="learn-start" type="button" disabled={cameraBusy} onClick={startCamera}><Camera size={21}/><span>{cameraBusy?'Starting…':'START CAMERA'}</span></button></div>}
+          {capturing&&<div className="learn-recording" role="status"><b>{captureCountdown||`${Math.max(0,Math.ceil((100-captureProgress)/20))}`}</b>{!captureCountdown&&<progress value={captureProgress} max="100" aria-label="Recording progress"/>}</div>}
+          {cameraOn&&!capturing&&!reviewing&&<div className="learn-camera-bottom"><button type="button" className="learn-record" disabled={!handCount||busy} onClick={recordSample}><span className="learn-record-dot"/>{samples[selectedSlot]?'RECORD AGAIN':'RECORD GESTURE'}</button></div>}
+        </div>
+        <div className="learn-status-row"><span role="status">{capturing?captureCountdown?'Get ready':'Recording…':reviewing?'Ready':cameraOn?qualityFeedback:''}</span>{recordedCount>0&&<span><Check size={13}/>{recordedCount}/5</span>}</div>
+        {recordedCount>0&&<div className="learn-save-actions"><button type="button" className="learn-quiet" disabled={capturing||busy} onClick={()=>{if(!reviewing){setSelectedSlot(samples[selectedSlot]?selectedSlot:samples.findIndex(Boolean));setReviewing(true);}else if(!cameraOn){setReviewing(false);startCamera();}else recordSample();}}><RotateCcw size={15}/>{!reviewing?'Review':cameraOn?'RECORD AGAIN':'New take'}</button><button className="button button-primary" type="submit" disabled={busy||!account||capturing||!meaning.trim()||!gloss.trim()}><Check size={17}/>{busy?'SAVING…':'SAVE GESTURE'}</button></div>}
+        <details className="sign-extra-takes learn-more"><summary>Recordings <span>{recordedCount}/5</span></summary><div className="sign-repetition-list" aria-label="Optional recordings">{samples.map((sample,index)=><div key={index} className={selectedSlot===index?'is-selected':''}>
+          <button type="button" disabled={capturing||busy} aria-pressed={selectedSlot===index} onClick={()=>{setSelectedSlot(index);setReviewing(Boolean(sample));}}>Take {index+1}<small>{sample?<Check size={12}/>:<span>—</span>}</small></button>
+          <button type="button" disabled={capturing||busy} aria-label={`${sample?'Retry':'Record'} repetition ${index+1}`} onClick={()=>{setSelectedSlot(index);setReviewing(false);}}><RotateCcw size={14}/></button>
+          {sample&&<button type="button" aria-label={`Delete repetition ${index+1}`} disabled={capturing||busy} onClick={()=>{setSamples(current=>updateRepetition(current,index,null));setSampleIssues(current=>({...current,[index]:''}));setSelectedSlot(index);setReviewing(false);}}><Trash2 size={14}/></button>}
+          {sampleIssues[index]&&<p role="alert">{sampleIssues[index]} {sample?'Previous take retained.':''}</p>}
+        </div>)}</div><button type="button" className="learn-quiet" aria-label="Clear all recordings" disabled={capturing||busy||!recordedCount} onClick={()=>{setSamples(emptyRepetitions());setSampleIssues({});setSelectedSlot(0);setReviewing(false);setMessage('Recordings cleared.');}}><Trash2 size={14}/></button></details>
+      </form>
+      <details className="learn-library"><summary>Saved gestures <span>{mySigns.length}</span></summary>
+      <section className="sign-section"><div className="section-heading"><h2>Your saved gestures</h2><p>{mySigns.length} saved</p></div>{mySigns.length ? <div className="sign-lesson-grid">{mySigns.map(sign=><article className="sign-card" key={sign._id}><h3>{sign.meaning}</h3><p>{sign.gloss}</p><LandmarkSequence samples={sign.samples}/></article>)}</div>:<p className="sign-help">0 saved</p>}</section>
+      </details>
+      <details className="sign-section sign-community learn-library"><summary>Community</summary>
       <section className="sign-section">
         <div className="section-heading"><div><span className="section-index">01 / APPROVED CONTENT</span><h2>MSL word lessons</h2></div><p>{lessons.length} approved {lessons.length === 1 ? 'lesson' : 'lessons'}</p></div>
         {lessons.length ? <div className="sign-lesson-grid">{lessons.map(lesson => <article className="sign-card" key={lesson._id}>
@@ -427,8 +408,9 @@ export default function SignLearningClient() {
         </article>)}</div> : <div className="sign-empty"><b>No contributions awaiting review</b></div>}
       </section>}
 
+      <details className="sign-diagnostics learn-diagnostics"><summary>Diagnostics</summary>{diagnostics&&<dl>{[['FPS',diagnostics.detectionFps.toFixed(1)],['MediaPipe',`${diagnostics.meanDetectionMs.toFixed(2)} ms`],['Processing',`${diagnostics.recent.processing.meanMs.toFixed(2)} ms`],['Quality',`${diagnostics.recent.preprocessing.meanMs.toFixed(2)} ms`],['Recording',`${diagnostics.recent.recording.meanMs.toFixed(2)} ms`],['Dropped frames',diagnostics.droppedVideoFrames??'—'],['Heap',diagnostics.jsHeapBytes==null?'—':`${(diagnostics.jsHeapBytes/1048576).toFixed(1)} MiB`]].map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}</details>
       {(message || error) && <div className={error ? 'sign-alert is-error' : 'sign-alert'} role="status">{error || message}</div>}
     </main>
-    <footer className="site-footer"><span>MSL LEARNING LAB</span><Link href="/"><ArrowLeft size={13}/> BACK TO GAMES</Link></footer>
+    <footer className="learn-footer"><Link href="/conversation">Conversation <ArrowRight size={14}/></Link></footer>
   </div>;
 }

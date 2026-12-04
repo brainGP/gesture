@@ -124,3 +124,8 @@ Validation and benchmark results: see the 2026-12-04 implementation evidence in 
 ## Simple camera-to-sentence surface — 2026-12-04
 
 Simplified the translator surface to remove competing game branding, large chat history, mode tabs, duplicate captions and manual finish from the primary workflow. Retained explicit camera start, feedback/error states, labels/focus targets, editable text and all secondary conversation actions. Existing recognition/accuracy limitations remain. No data/model/backend changes in this UI phase.
+
+
+## Camera-first Learn redesign — 2026-12-04
+
+Removed Learn explanatory hero, duplicated camera controls below the preview and separate large review surface from the primary workflow. Centered start/loading action and camera-contained record/stop/countdown improve action placement. Kept quality/error feedback, explicit camera permission, accessible button/input labels, five optional repetition slots and existing recording guards. No accuracy, FPS or production-provider claims result from this UI redesign.

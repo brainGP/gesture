@@ -122,3 +122,8 @@ Validation and benchmark results: see the 2026-12-04 implementation evidence in 
 ## Simple camera-to-sentence surface — 2026-12-04
 
 Use progressive disclosure with native details instead of deleting working online/typed conversation functionality. One editable sentence is the primary output; avoid rendering the same sentence both over the camera and in a competing chat panel. Camera/worker lifecycle, explicit online sends, private dictionaries and auto-insertion semantics remain unchanged.
+
+
+## Camera-first Learn redesign — 2026-12-04
+
+Use one persistent camera viewport with an optional in-place replay overlay rather than mounting separate acquisition/review pages. Preserve live MediaPipe/capture logic and previous-take retention; stop stays available during review, and leaving review does not destroy stored examples. Use small step labels plus semantic input labels and icon accessibility names; “textless” applies to explanatory UI, not actionable errors or screen-reader labels. Scope CSS to Learn because Conversation imports shared learn.css.

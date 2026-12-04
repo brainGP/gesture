@@ -32,7 +32,7 @@ try {
   assert.equal(rules.headers.get('permissions-policy'), 'camera=(self), microphone=(), geolocation=()');
   const learning = await fetch(`${origin}/learn`);
   assert.equal(learning.status, 200);
-  assert.match(await learning.text(), /MONGOLIAN SIGN LANGUAGE/i);
+  assert.match(await learning.text(), /English meaning/i);
   assert.equal(learning.headers.get('permissions-policy'), 'camera=(self), microphone=(), geolocation=()');
   const conversation=await fetch(`${origin}/conversation`);
   assert.equal(conversation.status,200);assert.match(await conversation.text(), /Learn-д хадгалсан/);

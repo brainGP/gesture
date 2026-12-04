@@ -166,3 +166,8 @@ Validation and benchmark results: see the 2026-12-04 implementation evidence in 
 ## Simple camera-to-sentence surface — 2026-12-04
 
 Conversation JSX/CSS now uses a compact header, camera and editable live sentence as the default two-panel view (stacked on phones). The duplicate video caption, prominent chat history and mode selection were removed from the default surface. Existing local/online text room/history/reply/send controls remain under a closed native details disclosure. Recognition worker, dictionary loading and insertion logic are reused unchanged.
+
+
+## Camera-first Learn redesign — 2026-12-04
+
+Learn now has its own scoped .learn-shell layout: compact navigation, Meaning/Record/Save progress, two bilingual inputs and one persistent camera/video/landmark viewport. Camera start is centered inside that viewport; tracking/stop and record/progress are camera overlays. A new reviewing state overlays LandmarkSequence replay in the same viewport after a valid take; original video/canvas refs remain mounted. Camera stop or successful save clears the review surface. Existing capture/model/codec/API logic remains.

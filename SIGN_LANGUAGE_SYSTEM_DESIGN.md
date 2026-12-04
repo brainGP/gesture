@@ -139,3 +139,8 @@ Validation and benchmark results: see the 2026-12-04 implementation evidence in 
 ## Simple camera-to-sentence surface — 2026-12-04
 
 Default workflow: load private Learn signs → choose MN/EN text → enable camera → recognized labels append directly into the editable sentence. Undo, clear and full-screen presentation are visible; no per-word approval or send action is needed for local translation. Local typed conversation and online rooms are secondary disclosures. Technical diagnostics/manual-finish are under a separate help disclosure. This joins recognized saved labels; it does not add grammar translation or arbitrary unseen-sign recognition.
+
+
+## Camera-first Learn redesign — 2026-12-04
+
+Minimal Learn path: enter MN/English meanings → centered camera start → record countdown/five seconds → replay in the same canvas area → retry/save. Only short labels and status/errors are shown; no explanatory hero or recording paragraphs. Optional five-take review/retry/delete/clear, saved library, community and diagnostics are collapsed. Camera preview remains mounted across the visual stages, preventing acquisition ref churn. Failed retries retain the previous valid sample and save remains available.
