@@ -144,3 +144,10 @@ Default workflow: load private Learn signs → choose MN/EN text → enable came
 ## Camera-first Learn redesign — 2026-12-04
 
 Minimal Learn path: enter MN/English meanings → centered camera start → record countdown/five seconds → replay in the same canvas area → retry/save. Only short labels and status/errors are shown; no explanatory hero or recording paragraphs. Optional five-take review/retry/delete/clear, saved library, community and diagnostics are collapsed. Camera preview remains mounted across the visual stages, preventing acquisition ref churn. Failed retries retain the previous valid sample and save remains available.
+
+
+## Shared Learn-style UI — 2026-12-04
+
+The accepted Learn visual language now extends to Home, matches, Rules and account dialogs. Home prioritizes game → create/join; optional stake/challenge and ranks/coin details are collapsed. Game roster/readiness remains above the camera, round results below; accessible manual input remains available. Camera activation is an explicit centered action in all camera routes; game rooms no longer request permission automatically on entry. Learn recording and game start countdowns share one centered overlay. Playback replaces the seek slider with play/pause and replay. Shared PageHeader keeps centered titles and compact navigation on phones.
+
+Shared UI verification completed: 75/75 Node24 regression tests, Webpack and isolated Vercel/Turbopack builds, three headless Chromium interaction fixtures and production HTTP smoke passed. Screenshots reviewed; actual test cases, environment restrictions and provider/device limits are recorded in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md.

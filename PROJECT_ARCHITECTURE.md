@@ -171,3 +171,10 @@ Conversation JSX/CSS now uses a compact header, camera and editable live sentenc
 ## Camera-first Learn redesign — 2026-12-04
 
 Learn now has its own scoped .learn-shell layout: compact navigation, Meaning/Record/Save progress, two bilingual inputs and one persistent camera/video/landmark viewport. Camera start is centered inside that viewport; tracking/stop and record/progress are camera overlays. A new reviewing state overlays LandmarkSequence replay in the same viewport after a valid take; original video/canvas refs remain mounted. Camera stop or successful save clears the review surface. Existing capture/model/codec/API logic remains.
+
+
+## Shared Learn-style UI — 2026-12-04
+
+Shared presentation now lives in components/studio/: PageHeader (compact navigation/actions), CameraStage (persistent mirrored video/canvas, centered start/loading and corner stop), CameraCountdown (centered countdown with accessible status), and LandmarkPlayer (v1/v2/v3 replay, example selection, play/pause/replay, no frame slider). Learn, Conversation and game matches reuse CameraStage; Learn/matches reuse CameraCountdown; Learn/library/community reuse LandmarkPlayer. app/studio.css is imported after globals.css by layout and supplies the common green surface tokens, Home/match/dialog controls and Rules accordion style. Camera/model lifecycle remains owned by each existing consumer.
+
+Shared UI verification completed: 75/75 Node24 regression tests, Webpack and isolated Vercel/Turbopack builds, three headless Chromium interaction fixtures and production HTTP smoke passed. Screenshots reviewed; actual test cases, environment restrictions and provider/device limits are recorded in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md.

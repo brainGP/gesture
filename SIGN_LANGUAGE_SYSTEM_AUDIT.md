@@ -129,3 +129,10 @@ Simplified the translator surface to remove competing game branding, large chat 
 ## Camera-first Learn redesign — 2026-12-04
 
 Removed Learn explanatory hero, duplicated camera controls below the preview and separate large review surface from the primary workflow. Centered start/loading action and camera-contained record/stop/countdown improve action placement. Kept quality/error feedback, explicit camera permission, accessible button/input labels, five optional repetition slots and existing recording guards. No accuracy, FPS or production-provider claims result from this UI redesign.
+
+
+## Shared Learn-style UI — 2026-12-04
+
+Removed the competing Home marketing/duel hero, duplicated camera placeholders/buttons and the landmark frame slider. Consolidated repeated UI into presentation-only components, preserving acquisition refs and matching/recording algorithms. Kept manual game input, readiness/stake acceptance, result/rematch, email OTP, optional repeats, library and community review. Primary behavior change: permission requests in matches now require the centered camera button instead of firing automatically on room entry. Backend/rules/wallet/dictionary schemas are unchanged.
+
+Shared UI verification completed: 75/75 Node24 regression tests, Webpack and isolated Vercel/Turbopack builds, three headless Chromium interaction fixtures and production HTTP smoke passed. Screenshots reviewed; actual test cases, environment restrictions and provider/device limits are recorded in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md.

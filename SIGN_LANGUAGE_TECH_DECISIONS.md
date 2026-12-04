@@ -127,3 +127,10 @@ Use progressive disclosure with native details instead of deleting working onlin
 ## Camera-first Learn redesign — 2026-12-04
 
 Use one persistent camera viewport with an optional in-place replay overlay rather than mounting separate acquisition/review pages. Preserve live MediaPipe/capture logic and previous-take retention; stop stays available during review, and leaving review does not destroy stored examples. Use small step labels plus semantic input labels and icon accessibility names; “textless” applies to explanatory UI, not actionable errors or screen-reader labels. Scope CSS to Learn because Conversation imports shared learn.css.
+
+
+## Shared Learn-style UI — 2026-12-04
+
+Reuse camera presentation without merging distinct recognition pipelines: game gesture classification and personal Learn/Conversation matching retain their working lifecycle/functions. CameraStage accepts refs, active/busy state, callbacks, localized labels and overlay children. Shared countdown is informational, not a slider or model timer; authoritative match timing still comes from the server. LandmarkPlayer uses existing decoding/playback timing with play/pause/replay and optional example selection. Choose progressive disclosure for secondary controls rather than deleting existing functionality. No dependency or database change.
+
+Shared UI verification completed: 75/75 Node24 regression tests, Webpack and isolated Vercel/Turbopack builds, three headless Chromium interaction fixtures and production HTTP smoke passed. Screenshots reviewed; actual test cases, environment restrictions and provider/device limits are recorded in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md.

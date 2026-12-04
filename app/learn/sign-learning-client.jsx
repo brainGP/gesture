@@ -1,10 +1,13 @@
 'use client';
+import {CameraStage,CameraCountdown} from '@/components/studio/camera-stage';
+import {PageHeader} from '@/components/studio/page-header';
+import {LandmarkPlayer} from '@/components/studio/landmark-player';
 import {serverUrl,fetchSignPages} from '@/lib/client-server';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Camera, Check, Hand, Play, RotateCcw, Square, ArrowRight, Trash2 } from 'lucide-react';
-import { decodeLandmarkSample, LANDMARK_COUNT, MAX_HANDS } from '@/lib/sign-contributions';
+import { Check, Hand, Play, RotateCcw, ArrowRight, Trash2 } from 'lucide-react';
+import { LANDMARK_COUNT, MAX_HANDS } from '@/lib/sign-contributions';
 
 import { associateHands } from '@/lib/signs/features';
 import { highRateFrameQuality, sampleFeedback } from '@/lib/signs/quality';
@@ -15,60 +18,6 @@ import { createRecording } from '@/lib/signs/recording';
 const apiUrl = serverUrl;
 import { drawHands } from '@/lib/signs/drawing';
 
-function LandmarkSequence({ samples }) {
-  const canvasRef = useRef(null);
-  const [sampleIndex, setSampleIndex] = useState(0);
-  const [frameIndex, setFrameIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const { sequences, error } = useMemo(() => {
-    try {
-      return {
-        sequences: (samples || []).map(sample => {
-          if (Array.isArray(sample)) return sample.map((points, index) => ({ timeMs: index * 100, hands: [{ handedness: 'Unknown', points }] }));
-          return decodeLandmarkSample(sample);
-        }),
-        error: ''
-      };
-    } catch (decodeError) {
-      return { sequences: [], error: decodeError.message };
-    }
-  }, [samples]);
-  const sequence = sequences[sampleIndex] || [];
-  const frame = sequence[frameIndex];
-
-  useEffect(() => {
-    drawHands(canvasRef.current, frame?.hands);
-  }, [frame]);
-
-  useEffect(() => {
-    if (!playing || !sequence.length) return undefined;
-    const nextIndex = frameIndex + 1;
-    const delay = nextIndex >= sequence.length ? 90 : Math.max(1, sequence[nextIndex].timeMs - sequence[frameIndex].timeMs);
-    const timer = window.setTimeout(() => {
-      if (nextIndex >= sequence.length) {
-        setPlaying(false);
-        setFrameIndex(0);
-      } else {
-        setFrameIndex(nextIndex);
-      }
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [frameIndex, playing, sequence]);
-
-  if (error) return <p className="sign-empty-preview" role="alert">Could not read this landmark sequence: {error}</p>;
-  if (!sequences.length) return <p className="sign-empty-preview">No landmark examples are available.</p>;
-  return <div className="sign-sequence">
-    <div className="sign-skeleton"><canvas ref={canvasRef} aria-label={`Landmark frame ${frameIndex + 1} of ${sequence.length}`}/></div>
-    <div className="sign-sequence-controls">
-      {sequences.length > 1 && <label>EXAMPLE <select value={sampleIndex} onChange={event => { setSampleIndex(Number(event.target.value)); setFrameIndex(0); setPlaying(false); }}>
-        {sequences.map((sample, index) => <option value={index} key={index}>Example {index + 1} · {sample.length} frames</option>)}
-      </select></label>}
-      <button className="sign-icon-button" type="button" onClick={() => setPlaying(value => !value)} aria-label={playing ? 'Pause sequence' : 'Play sequence'}>{playing ? <Square size={14}/> : <Play size={14}/>}</button>
-      <input aria-label="Sequence frame" type="range" min="0" max={Math.max(sequence.length - 1, 0)} value={frameIndex} onChange={event => { setFrameIndex(Number(event.target.value)); setPlaying(false); }}/>
-      <span>{frameIndex + 1}/{sequence.length}</span>
-    </div>
-  </div>;
-}
 
 async function responseJson(response) {
   const result = await response.json().catch(() => ({}));
@@ -359,22 +308,18 @@ export default function SignLearningClient() {
 
   const stage = reviewing && samples[selectedSlot] ? 3 : cameraOn || capturing ? 2 : 1;
   return <div className="site-shell learn-shell">
-    <header className="learn-topbar"><Link href="/" aria-label="Back to Hand Games"><ArrowLeft size={17}/></Link><h1>Learn</h1><Link href="/conversation" aria-label="Conversation"><ArrowRight size={17}/></Link></header>
+    <PageHeader title="Learn" heading backHref="/" backLabel="" nextHref="/conversation" nextLabel=""/>
     <main className="learn-page">
       <ol className="learn-steps" aria-label="Record a gesture">{['Meaning','Record','Save'].map((label,index)=><li key={label} aria-current={stage===index+1?'step':undefined}><button type="button" disabled={capturing||busy||(index===2&&!recordedCount)} onClick={()=>{if(index===0)document.getElementById('sign-meaning')?.focus();else if(index===1)setReviewing(false);else{setSelectedSlot(samples.findIndex(Boolean));setReviewing(true);}}}><span>{index+1}</span>{label}</button></li>)}</ol>
       {!account&&<div className="learn-auth"><Link href="/">Sign in <ArrowRight size={14}/></Link></div>}
       <form className="learn-studio" onSubmit={submitContribution}>
         <div className="learn-meanings"><label htmlFor="sign-meaning">Монгол утга<input id="sign-meaning" disabled={capturing||busy} maxLength={80} required value={meaning} onChange={event=>setMeaning(event.target.value)} placeholder="Сайн уу"/></label><label htmlFor="sign-gloss">English meaning<input id="sign-gloss" required disabled={capturing||busy} maxLength={100} value={gloss} onChange={event=>setGloss(event.target.value)} placeholder="Hello"/></label></div>
-        <div className="sign-camera learn-camera" style={{aspectRatio:cameraAspectRef.current}}>
-          <video ref={videoRef} className="sign-video" autoPlay playsInline muted aria-label="Local sign contribution camera preview"/>
-          <canvas ref={canvasRef} className="sign-canvas" aria-label="Live hand landmarks"/>
-          {!previewReady&&!reviewing&&<div className="learn-camera-idle"><Hand size={58} strokeWidth={1}/></div>}
-          {reviewing&&samples[selectedSlot]&&<div className="learn-review-surface"><LandmarkSequence key={samples[selectedSlot].createdAt} samples={[samples[selectedSlot]]}/></div>}
-          <div className="learn-camera-top"><span className="learn-camera-state">{capturing?captureCountdown?'Ready':<><i/> REC · 5s</>:reviewing?'Review':cameraOn?<><i/>{handCount||'—'} <Hand size={13}/></>:'5s'}</span>{cameraOn&&<button type="button" className="learn-camera-icon" onClick={stopCamera} aria-label="STOP CAMERA" title="Stop camera"><Square size={15}/></button>}</div>
-          {!cameraOn&&!reviewing&&<div className="learn-camera-center"><button className="learn-start" type="button" disabled={cameraBusy} onClick={startCamera}><Camera size={21}/><span>{cameraBusy?'Starting…':'START CAMERA'}</span></button></div>}
-          {capturing&&<div className="learn-recording" role="status"><b>{captureCountdown||`${Math.max(0,Math.ceil((100-captureProgress)/20))}`}</b>{!captureCountdown&&<progress value={captureProgress} max="100" aria-label="Recording progress"/>}</div>}
+        <CameraStage videoRef={videoRef} canvasRef={canvasRef} active={cameraOn} busy={cameraBusy} onStart={reviewing?undefined:startCamera} onStop={stopCamera} startLabel="START CAMERA" stopLabel="STOP CAMERA" aspect={cameraAspectRef.current} className="learn-camera" hideControls={false} videoLabel="Local sign contribution camera preview" canvasLabel="Live hand landmarks">
+          {reviewing&&samples[selectedSlot]&&<div className="learn-review-surface"><LandmarkPlayer key={samples[selectedSlot].createdAt} samples={[samples[selectedSlot]]}/></div>}
+          <div className="learn-camera-top"><span className="learn-camera-state">{capturing?captureCountdown?'Ready':<><i/> REC · 5s</>:reviewing?'Review':cameraOn?<><i/>{handCount||'—'} <Hand size={13}/></>:'5s'}</span></div>
+          {capturing&&<CameraCountdown value={captureCountdown||Math.max(0,Math.ceil((100-captureProgress)/20))} label={captureCountdown?'Ready':'REC'}/>}
           {cameraOn&&!capturing&&!reviewing&&<div className="learn-camera-bottom"><button type="button" className="learn-record" disabled={!handCount||busy} onClick={recordSample}><span className="learn-record-dot"/>{samples[selectedSlot]?'RECORD AGAIN':'RECORD GESTURE'}</button></div>}
-        </div>
+        </CameraStage>
         <div className="learn-status-row"><span role="status">{capturing?captureCountdown?'Get ready':'Recording…':reviewing?'Ready':cameraOn?qualityFeedback:''}</span>{recordedCount>0&&<span><Check size={13}/>{recordedCount}/5</span>}</div>
         {recordedCount>0&&<div className="learn-save-actions"><button type="button" className="learn-quiet" disabled={capturing||busy} onClick={()=>{if(!reviewing){setSelectedSlot(samples[selectedSlot]?selectedSlot:samples.findIndex(Boolean));setReviewing(true);}else if(!cameraOn){setReviewing(false);startCamera();}else recordSample();}}><RotateCcw size={15}/>{!reviewing?'Review':cameraOn?'RECORD AGAIN':'New take'}</button><button className="button button-primary" type="submit" disabled={busy||!account||capturing||!meaning.trim()||!gloss.trim()}><Check size={17}/>{busy?'SAVING…':'SAVE GESTURE'}</button></div>}
         <details className="sign-extra-takes learn-more"><summary>Recordings <span>{recordedCount}/5</span></summary><div className="sign-repetition-list" aria-label="Optional recordings">{samples.map((sample,index)=><div key={index} className={selectedSlot===index?'is-selected':''}>
@@ -385,14 +330,14 @@ export default function SignLearningClient() {
         </div>)}</div><button type="button" className="learn-quiet" aria-label="Clear all recordings" disabled={capturing||busy||!recordedCount} onClick={()=>{setSamples(emptyRepetitions());setSampleIssues({});setSelectedSlot(0);setReviewing(false);setMessage('Recordings cleared.');}}><Trash2 size={14}/></button></details>
       </form>
       <details className="learn-library"><summary>Saved gestures <span>{mySigns.length}</span></summary>
-      <section className="sign-section"><div className="section-heading"><h2>Your saved gestures</h2><p>{mySigns.length} saved</p></div>{mySigns.length ? <div className="sign-lesson-grid">{mySigns.map(sign=><article className="sign-card" key={sign._id}><h3>{sign.meaning}</h3><p>{sign.gloss}</p><LandmarkSequence samples={sign.samples}/></article>)}</div>:<p className="sign-help">0 saved</p>}</section>
+      <section className="sign-section"><div className="section-heading"><h2>Your saved gestures</h2><p>{mySigns.length} saved</p></div>{mySigns.length ? <div className="sign-lesson-grid">{mySigns.map(sign=><article className="sign-card" key={sign._id}><h3>{sign.meaning}</h3><p>{sign.gloss}</p><LandmarkPlayer samples={sign.samples}/></article>)}</div>:<p className="sign-help">0 saved</p>}</section>
       </details>
       <details className="sign-section sign-community learn-library"><summary>Community</summary>
       <section className="sign-section">
         <div className="section-heading"><div><span className="section-index">01 / APPROVED CONTENT</span><h2>MSL word lessons</h2></div><p>{lessons.length} approved {lessons.length === 1 ? 'lesson' : 'lessons'}</p></div>
         {lessons.length ? <div className="sign-lesson-grid">{lessons.map(lesson => <article className="sign-card" key={lesson._id}>
           <div className="sign-card-heading"><div><span className="panel-kicker">{lesson.gloss || 'MONGOLIAN SIGN'}</span><h3>{lesson.meaning}</h3></div><Hand size={18}/></div>
-          <LandmarkSequence samples={lesson.samples}/>
+          <LandmarkPlayer samples={lesson.samples}/>
           <p className="sign-source">{lesson.samples?.length || 0} reviewed repetitions {lesson.source ? <>· <a href={lesson.source} target="_blank" rel="noreferrer">source</a></> : '· community submitted'}</p>
         </article>)}</div> : <div className="sign-empty"><Hand size={22}/><b>No reviewed MSL lessons yet</b><p>We are not guessing signs or importing unverified content. Once an MSL reviewer approves contributions, beginner word lessons will appear here.</p></div>}
       </section>
@@ -403,7 +348,7 @@ export default function SignLearningClient() {
         {pending.length ? <div className="sign-review-grid">{pending.map(item => <article className="sign-card" key={item._id}>
           <div className="sign-card-heading"><div><span className="panel-kicker">SUBMITTED BY {item.contributorName}</span><h3>{item.meaning}</h3></div></div>
           <p className="sign-source">{item.gloss || 'No English gloss'} · {item.samples?.length || 0} repetitions {item.source ? <>· <a href={item.source} target="_blank" rel="noreferrer">reference</a></> : ''}</p>
-          <LandmarkSequence samples={item.samples}/>
+          <LandmarkPlayer samples={item.samples}/>
           <div className="sign-review-actions"><button type="button" className="button button-primary" disabled={busy} onClick={() => reviewContribution(item._id, 'approved')}><Check size={14}/><span>APPROVE</span></button><button type="button" className="button sign-reject" disabled={busy} onClick={() => reviewContribution(item._id, 'rejected')}><span>REJECT</span></button></div>
         </article>)}</div> : <div className="sign-empty"><b>No contributions awaiting review</b></div>}
       </section>}

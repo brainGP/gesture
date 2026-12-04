@@ -120,3 +120,8 @@ Conversation-ийн үндсэн дэлгэц одоо камер + шууд ү�
 
 
 Learn-ийн үндсэн харагдац: хоёр утгын input + камерын canvas. Камер асаах товч preview-ийн голд байна. Meaning → Record → Save гэсэн товч алхмуудтай; зөв бичлэгийг ижил хэсэгт replay хийж, retry эсвэл save сонгоно. Нэмэлт 5 take, хадгалсан дохио, community, diagnostics тус тус нээгддэг. Quality/permission алдаа харагдсаар байна; эх landmark хадгалалт, танилтын арга өөрчлөгдөөгүй.
+
+
+### Shared UI components
+
+Home, Learn, Conversation, matches and Rules share the same simple dark-green presentation. Camera access starts from a centered button, with a shared centered countdown and persistent video/landmark layers. Landmark replay uses play/pause + replay; there is no seek slider. The reusable components are in `components/studio/`, with shared styles in `app/studio.css`. Existing detection/recording logic remains in its original consumers. Optional stakes, rankings, repeats and help are available through disclosure controls. Local UI checks: `scripts/check-studio-browser.mjs`, `scripts/check-sign-capture-browser.mjs`, `scripts/check-conversation-browser.mjs`; provide PLAYWRIGHT_MODULE/PLAYWRIGHT_BROWSERS_PATH for external test tooling, and optionally PLAYWRIGHT_CHANNEL. These scripts use synthetic tracking and mocked mail, not physical-camera accuracy or provider-delivery proof.

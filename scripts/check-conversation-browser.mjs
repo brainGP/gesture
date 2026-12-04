@@ -17,7 +17,7 @@ const remoteRooms=installConversationRooms(remoteIo,async()=>({_id:'fixture-acco
 try{
  await new Promise(resolve=>remoteHttp.listen(18192,'127.0.0.1',resolve));
  for(let i=0;i<100;i++){try{if((await fetch(url+'/conversation')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
- browser=await chromium.launch({headless:true,channel:'chromium'});
+ browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL||undefined,timeout:30000});
  const page=await browser.newPage({viewport:{width:1280,height:960}});page.setDefaultTimeout(15000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  const frames=motionFrames(),sample=encodeSampleV2(frames,{configuration:{requiredHands:'auto',hand:'either'},durationMs:5000,completed:true,reviewed:true,variation:'natural',createdAt:'2026-12-03T00:00:00Z',aspectRatio:4/3});

@@ -1,4 +1,6 @@
 'use client';
+import {CameraStage} from '@/components/studio/camera-stage';
+import {PageHeader} from '@/components/studio/page-header';
 import {serverUrl,fetchSignPages} from '@/lib/client-server';
 import { useCallback, useEffect, useRef, useState, useReducer } from 'react';
 import Link from 'next/link';
@@ -101,11 +103,7 @@ export default function ConversationClient(){
   },[presenting,camera.stop]);
 
   return <main className="site-shell conversation-shell">
-    <header className="conversation-topbar">
-      <Link href="/learn" className="conversation-back"><ArrowLeft size={17}/> Learn</Link>
-      <span>Дохио → текст</span>
-      <Link href="/" className="conversation-home">Нүүр</Link>
-    </header>
+    <PageHeader title="Дохио → текст" backHref="/learn" backLabel="Learn" nextHref="/" nextLabel="Нүүр"/>
     <section className="conversation-intro"><div><h1>Дохиогоор ярь.</h1><p>Learn-д хадгалсан дохиогоо хийгээрэй. Үгс нь шууд нийлж өгүүлбэр болно.</p></div>
       {account&&<label className="conversation-language"><span>Текстийн хэл</span><select aria-label="Үг нэмэх хэл" value={language} onChange={event=>setLanguage(event.target.value)}><option value="mn">Монгол</option><option value="en">English</option></select></label>}
     </section>
@@ -114,10 +112,8 @@ export default function ConversationClient(){
       <div className="conversation-grid">
         <section className="conversation-camera-panel" aria-label="Дохио таних камер">
           <div className="conversation-panel-heading"><h2><Camera size={17}/> Камер</h2><span>{profile?.signCount||0} дохио бэлэн</span></div>
-          <div className="sign-camera" style={{aspectRatio:camera.aspect}}><video ref={camera.videoRef} className="sign-video" muted autoPlay playsInline aria-label="Ярилцах камер"/><canvas ref={camera.canvasRef} className="sign-canvas" aria-label="Гарын цэгүүд"/>
-            {camera.state!=='on'&&<div className="sign-camera-placeholder"><Hand size={34}/><b>{camera.state==='loading'?'Камер бэлдэж байна…':'Гараа харуулаад ярьж эхлээрэй'}</b><span>Нэг эсвэл хоёр гарыг автоматаар танина.</span></div>}
-          </div>
-          <div className="conversation-camera-controls"><button type="button" className="button button-primary" disabled={camera.state==='loading'||!profile?.signCount} onClick={camera.state==='on'?camera.stop:camera.start}>{camera.state==='on'?<Pause size={16}/>:<Play size={16}/>} {camera.state==='on'?'Түр зогсоох':camera.state==='loading'?'Ачаалж байна…':'Камер асаах'}</button><p className="conversation-feedback" role="status">{camera.state==='on'?feedback:'Камераа асаагаад, хадгалсан дохиогоо хийгээрэй.'}</p></div>
+          <CameraStage videoRef={camera.videoRef} canvasRef={camera.canvasRef} active={camera.state==='on'} busy={camera.state==='loading'} onStart={camera.start} onStop={camera.stop} startDisabled={!profile?.signCount} startLabel="Камер асаах" stopLabel="Түр зогсоох" loadingLabel="Ачаалж байна…" aspect={camera.aspect} videoLabel="Ярилцах камер" canvasLabel="Гарын цэгүүд"/>
+          <p className="conversation-feedback" role="status">{camera.state==='on'?feedback:'Камераа асаагаад, хадгалсан дохиогоо хийгээрэй.'}</p>
         </section>
         <section className="conversation-text-panel" aria-label="Ярианы текст">
           <div className="conversation-panel-heading"><h2>Таны өгүүлбэр</h2><span>Шууд текст</span></div>

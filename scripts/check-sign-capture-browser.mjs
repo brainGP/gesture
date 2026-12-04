@@ -11,7 +11,7 @@ const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','
 let browser;
 try{
  for(let i=0;i<100;i++){try{if((await fetch(url+'/learn')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
- browser=await chromium.launch({headless:true,channel:'chromium'});
+ browser=await chromium.launch({headless:true,channel:process.env.PLAYWRIGHT_CHANNEL||undefined,timeout:30000});
  const page=await browser.newPage({viewport:{width:1280,height:960}});page.setDefaultTimeout(12000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
@@ -33,10 +33,11 @@ try{
  // Test-only response substitution: exercise the production page with predictable
  // landmark outputs. No test hook or alternate model is added to app source.
  let patched=false;
- await page.route('**/_next/static/chunks/app/learn/*.js',async route=>{
+ await page.route('**/_next/static/chunks/**',async route=>{
   const response=await route.fetch();let body=await response.text();
-  const expression=/(let\{FilesetResolver:\w+,HandLandmarker:\w+\}=)(await Promise\.all\(\[.*?\]\)\.then\(\w+\.bind\(\w+,\d+\)\))/;
-  assert.match(body,expression,'Webpack import shape changed: update browser fixture substitution.');
+  if(!body.includes('Camera preview could not be opened.')){await route.fulfill({response});return;}
+  const expression=/(let\{FilesetResolver:\w+,HandLandmarker:\w+\}=)(await (?:Promise\.all\(\[.*?\]\)\.then\(\w+\.bind\(\w+,\d+\)\)|\w+\.A\(\d+\)))/;
+  assert.match(body,expression,'Camera import shape changed: update browser fixture substitution.');
   body=body.replace(expression,'$1window.__fixtureVision');patched=true;
   await route.fulfill({response,body,headers:{...response.headers(),'content-type':'application/javascript'}});
  });
@@ -54,10 +55,13 @@ try{
  assert.equal(await page.locator('#sign-hands').count(),0);
  await page.locator('#sign-meaning').fill('Сайн уу');await page.locator('#sign-gloss').fill('Hello');
  await page.getByRole('button',{name:'RECORD GESTURE',exact:true}).click();
+ const countdown=await page.locator('.studio-countdown').boundingBox(),camera=await viewport.boundingBox();
+ assert.ok(countdown&&Math.abs(countdown.x+countdown.width/2-camera.x-camera.width/2)<2&&Math.abs(countdown.y+countdown.height/2-camera.y-camera.height/2)<2);
  await page.waitForTimeout(4300);await page.evaluate(()=>window.__handCount=2);
  await page.getByText('Recording ready.').first().waitFor({timeout:12000});
  await page.getByRole('button',{name:'SAVE GESTURE',exact:true}).waitFor();
  assert.equal(await page.locator('.learn-review-surface canvas').count(),1);
+ assert.equal(await page.locator('input[type=range]').count(),0,'Landmark replay must not expose a slider.');
  assert.equal(await viewport.locator('video').count(),1,'Review must preserve the camera element.');
  await page.getByRole('button',{name:'Play sequence',exact:true}).click();
  await page.getByRole('button',{name:'Pause sequence',exact:true}).waitFor();
