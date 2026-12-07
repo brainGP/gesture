@@ -1,3 +1,0 @@
-Synthetic browser camera-start-to-word: 530.0ms (worker active; not physical-camera latency).
-Conversation browser fixtures passed: auth gate, denied/retry, matched/unknown/ambiguous gestures, automatic append without confirmation, on-camera word transitions, release/repeat, undo/edit/send, typed reply, language, phone presentation, online create/join/text/reply/leave, pause/resume, track-ended, clear, account logout, mobile overflow, no runtime errors.
-Environment: 159.0.8154.6. Synthetic camera/tracker; not real webcam accuracy or performance.

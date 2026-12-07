@@ -1,4 +1,0 @@
-{"node":"v26.13.1","cpu":"Apple M2","mode":"live","source":"Synthetic fixtures; sensor timestamps, NOT webcam accuracy, inference FPS or phone latency"}
-{"case":"static","templates":1,"prepareMs":18.77849999999998,"firstResult":{"atMs":500.00000000000006,"status":"candidate","id":"static","matchingMs":0.7472500000000082},"candidateAtMs":500.00000000000006,"outputs":1}
-{"case":"single-movement","templates":1,"prepareMs":12.942709000000036,"firstResult":{"atMs":1320,"status":"candidate","id":"single-movement","matchingMs":0.999499999999955},"candidateAtMs":1320,"outputs":1}
-{"case":"repeated-learn","templates":2,"prepareMs":19.097499999999968,"firstResult":{"atMs":1320,"status":"candidate","id":"repeated-learn","matchingMs":1.0932920000000195},"candidateAtMs":1320,"outputs":1}

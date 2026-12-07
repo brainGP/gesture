@@ -1,2 +1,0 @@
-Browser fixtures passed: permission denied/retry, no hand selector, automatic one/two-hand capture, failed-retry retention, one-take private save with both meanings, camera-ended/countdown cancellation cleanup, mobile overflow, no runtime errors.
-Environment: 159.0.8154.6, synthetic canvas stream and fixture landmarks. Not webcam accuracy or FPS evidence.

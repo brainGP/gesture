@@ -67,7 +67,7 @@ Generated build routing шалгах: `node scripts/check-realtime-build.mjs .ve
 ```sh
 git add .vercelignore app/page.jsx app/studio.css lib/client-server.js lib/game-connection.js lib/shared-games.js next.config.mjs server.js
 git add scripts/check-live-realtime.mjs scripts/check-multiplayer-browser.mjs scripts/check-realtime-build.mjs scripts/check-studio-browser.mjs scripts/check-conversation-browser.mjs scripts/check-sign-capture-browser.mjs tests/game-connection.test.js tests/realtime-transport.test.js
-git add README.md PROJECT_ARCHITECTURE.md SIGN_LANGUAGE_SYSTEM_AUDIT.md SIGN_LANGUAGE_SYSTEM_DESIGN.md SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md SIGN_LANGUAGE_TECH_DECISIONS.md deploy/VERCEL.md docs/REALTIME_FIX_2026-12-07.md docs/realtime-evidence-2026-12-07
+git add README.md PROJECT_ARCHITECTURE.md SIGN_LANGUAGE_SYSTEM_AUDIT.md SIGN_LANGUAGE_SYSTEM_DESIGN.md SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md SIGN_LANGUAGE_TECH_DECISIONS.md deploy/VERCEL.md docs/REALTIME_FIX_2026-12-07.md
 git diff --cached --check
 git commit -m "Fix Vercel realtime transport and mobile room flow"
 git push origin main
@@ -80,3 +80,5 @@ node scripts/check-live-realtime.mjs https://gesture-red-pi.vercel.app --play
 ```
 
 Дараа нь хоёр төхөөрөмж дээр сайтаа refresh хийж bot, 6 оронтой code join-ийг туршина. `/api/realtime/health` 503 байвал шинэ runtime-ийн Vercel logs болон Atlas connectivity-ийг шалгана; энэ нь redirect засвар publish болсон эсэхээс тусдаа readiness асуудал юм.
+
+Тайлан/PPT/Canva материал болон `docs/realtime-evidence-2026-12-07/` нь `.gitignore`-д орсон, зөвхөн локал хадгална. Тэдгээрийг push хийх command-д нэмэхгүй.

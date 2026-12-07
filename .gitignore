@@ -6,3 +6,13 @@ node_modules/
 
 .vercel/
 .DS_Store
+
+# Local reports, Canva media and test evidence (keep on this device).
+/docs/presentation-2026-12-07/
+/docs/canva-computer-vision/
+/docs/realtime-evidence-2026-12-07/
+
+# Local Python caches and diagnostic logs.
+__pycache__/
+*.py[cod]
+*.log

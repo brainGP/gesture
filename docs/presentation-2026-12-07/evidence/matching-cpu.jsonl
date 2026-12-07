@@ -1,4 +1,0 @@
-{"node":"v26.13.1","platform":"darwin","cpu":"Apple M2","source":"synthetic fixtures, not held-out webcam accuracy/FPS","recognitionVersion":"personal-image-dtw-v3-live","captureHz":30,"hands":1}
-{"signs":10,"templates":50,"prepareMs":597.662417,"p50Ms":7.682999999999993,"p95Ms":7.8659999999999854}
-{"signs":25,"templates":125,"prepareMs":1385.168334,"p50Ms":14.357332999999926,"p95Ms":16.305041999999958}
-{"signs":50,"templates":250,"prepareMs":2720.7058329999995,"p50Ms":27.751083999999537,"p95Ms":30.48937500000011}

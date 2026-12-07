@@ -1,2 +1,0 @@
-Studio browser passed: desktop/mobile Home, dropdowns, bot-disabled stakes, mocked OTP/sign-out, help dialog, explicit centered camera permission/retry, centered match countdown, real standalone bot game/result/rematch, friend join/leave, camera cleanup, bilingual Rules, no sliders/overflow/runtime errors.
-Environment: 159.0.8154.6. Synthetic camera/model, mocked email/account; no live-provider or webcam accuracy claim.
