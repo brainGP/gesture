@@ -1,0 +1,35 @@
+<!doctype html><html lang="mn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>21 цэг → хуруу → RPS · сургалтын demo</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#0b1713;color:#ecfff4;font:17px system-ui}main{max-width:1000px;padding:28px 20px;margin:auto}h1{font-size:clamp(24px,4vw,38px)}p{color:#a9c1b5;line-height:1.6}.toolbar{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}button,select{border:1px solid #38604c;border-radius:12px;padding:12px;font:inherit;background:#153425;color:inherit}button{cursor:pointer}button:disabled{opacity:.4}.stage{position:relative;background:#14271e;aspect-ratio:4/3;overflow:hidden;border-radius:20px}video,canvas{position:absolute;width:100%;height:100%;object-fit:fill}canvas{z-index:1}output{display:block;border:1px solid #38604c;padding:20px;margin-top:18px;border-radius:12px;white-space:pre-wrap;line-height:1.6}small{color:#a9c1b5}</style>
+<main><small>БОЛОВСРОЛЫН ҮЗҮҮЛЭН · production хуудас биш</small><h1>Гарын цэгээс тоглоомын дохио хүртэл</h1>
+<p>1. Цэг ба индексүүдийг хар. 2. Энгийн y дүрмийг гараа эргүүлж турш. 3. Бодит өнцөгт ангилагчтай харьцуул. Эхний model таталт интернет шаарддаг.</p>
+<div class="toolbar"><button id="start">Камер нээх</button><button id="stop" disabled>Зогсоох</button><select id="mode" aria-label="Үзүүлэнгийн шат"><option value="points">1 · 21 цэг</option><option value="baseline">2 · Энгийн baseline</option><option value="geometry">3 · Бодит геометр</option><option value="rps">4 · RPS demo бот</option></select><button id="play" disabled>Боттой нэг үе</button></div>
+<div class="stage"><video id="video" autoplay muted playsinline></video><canvas id="canvas" width="640" height="480"></canvas></div><output id="status" aria-live="polite">Камер унтраалттай.</output>
+<p>Энд индексийг уншихад хялбар байлгахын тулд video болон canvas mirror хийгээгүй. Ботын үр дүн нь серверийн онлайн тоглолт биш. Accuracy хэмжилт биш.</p></main>
+<script type="module">
+import {HandLandmarker,FilesetResolver} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/+esm';
+import {drawLandmarks} from './01-landmarks.js';
+import {baselineFingers} from './02-baseline.js';
+import {classifyHand} from './hand-recognition.snapshot.js';
+import {classifyAndPlay} from './03-rps.js';
+const $=id=>document.getElementById(id),video=$('video'),canvas=$('canvas'),status=$('status');
+let model,stream,raf,lastTime=-1,lastAt=-Infinity,latest=null,active=false,generation=0;
+function stop(){generation++;active=false;cancelAnimationFrame(raf);stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;model?.close();model=null;latest=null;drawLandmarks(canvas,[]);$('start').disabled=false;$('stop').disabled=true;$('play').disabled=true;status.textContent='Камер унтраалттай.';}
+$('start').onclick=async()=>{
+  if(active)return;active=true;const token=++generation;$('start').disabled=true;$('stop').disabled=false;
+  try{
+    status.textContent='Камерын зөвшөөрөл ба загвар ачаалж байна…';
+    const opened=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},facingMode:'user'},audio:false});
+    if(token!==generation){opened.getTracks().forEach(t=>t.stop());return;}stream=opened;video.srcObject=stream;await video.play();
+    const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm');
+    if(token!==generation)return;
+    const config={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.62,minHandPresenceConfidence:.62,minTrackingConfidence:.62};
+    let openedModel;try{openedModel=await HandLandmarker.createFromOptions(vision,config);}catch{config.baseOptions.delegate='CPU';openedModel=await HandLandmarker.createFromOptions(vision,config);}
+    if(token!==generation){openedModel.close();return;}model=openedModel;lastTime=-1;lastAt=-Infinity;loop();
+  }catch(error){if(token!==generation)return;stop();status.textContent='Камер/загвар нээгдсэнгүй: '+error.message+' · HTTPS эсвэл localhost, системийн camera permission болон интернетээ шалгана уу.';}
+};
+function loop(){if(!active)return;try{const now=performance.now();if(video.readyState>=2&&video.currentTime!==lastTime&&now-lastAt>=32){lastTime=video.currentTime;lastAt=now;const result=model.detectForVideo(video,now);latest=result.landmarks[0]?{points:result.landmarks[0],world:result.worldLandmarks?.[0]}:null;drawLandmarks(canvas,result.landmarks);$('play').disabled=!latest||$('mode').value!=='rps';if(!latest)status.textContent='Гараа камерын хүрээнд оруулна уу.';else if($('mode').value==='points')status.textContent='21 цэг. 0 = бугуй, 8 = долооворын үзүүр, 12 = дундын үзүүр.';else if($('mode').value==='baseline')status.textContent='y-baseline [долоовор, дунд, ядам, чигчий]\n'+JSON.stringify(baselineFingers(latest.points))+'\nЗөвхөн сургалтын дүрэм. Эрхий тооцоогүй.';else{const gesture=classifyHand(latest.points,'rps',latest.world);status.textContent='Геометр → '+(gesture?gesture.label+' / '+gesture.id+'\nHeuristic confidence: '+gesture.confidence+' — accuracy биш':'RPS хэлбэр биш');}}raf=requestAnimationFrame(loop);}catch(error){stop();status.textContent='Илрүүлэлт зогслоо: '+error.message;}}
+$('stop').onclick=stop;
+$('play').onclick=()=>{if(!latest)return;const bot=['rock','paper','scissors'][Math.floor(Math.random()*3)];const game=classifyAndPlay(latest.points,latest.world,bot);alert(game?`Та: ${game.gesture.id} · Бот: ${bot}\n${game.result===0?'Тэнцээ':game.result===1?'Та яллаа':'Бот яллаа'}`:'Эхлээд зөв RPS дохио үзүүлнэ үү.');};
+window.addEventListener('pagehide',stop);
+</script></html>

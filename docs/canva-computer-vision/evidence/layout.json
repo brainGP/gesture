@@ -1,0 +1,170 @@
+[
+  {
+    "slide": 1,
+    "title": "Компьютер харааны үндэс",
+    "shapes": 240,
+    "overflow": []
+  },
+  {
+    "slide": 2,
+    "title": "ТӨСЛИЙН ХӨГЖЛИЙН ДАРААЛАЛ",
+    "shapes": 42,
+    "overflow": []
+  },
+  {
+    "slide": 3,
+    "title": "ЯМАР АСУУДЛЫГ ШИЙДЭЖ БАЙНА ВЭ?",
+    "shapes": 11,
+    "overflow": []
+  },
+  {
+    "slide": 4,
+    "title": "АРГУУДЫН ХАРЬЦУУЛАЛТ БА СОНГОЛТ",
+    "shapes": 35,
+    "overflow": []
+  },
+  {
+    "slide": 5,
+    "title": "SYSTEM DESIGN: БРАУЗЕР БА СЕРВЕР",
+    "shapes": 37,
+    "overflow": []
+  },
+  {
+    "slide": 6,
+    "title": "MEDIAPIPE ЯГ ЮУ ХИЙДЭГ ВЭ?",
+    "shapes": 19,
+    "overflow": []
+  },
+  {
+    "slide": 7,
+    "title": "21 ЦЭГ БА ИНДЕКСИЙН УТГА",
+    "shapes": 74,
+    "overflow": []
+  },
+  {
+    "slide": 8,
+    "title": "SKELETON ШУГАМЫГ ХЭРХЭН ЗУРДАГ ВЭ?",
+    "shapes": 20,
+    "overflow": []
+  },
+  {
+    "slide": 9,
+    "title": "ХУРУУ СУНГАСАН ЭСЭХИЙГ ТАНИХ",
+    "shapes": 20,
+    "overflow": []
+  },
+  {
+    "slide": 10,
+    "title": "ЧУЛУУ · ДААВУУ · ХАЙЧ",
+    "shapes": 19,
+    "overflow": []
+  },
+  {
+    "slide": 11,
+    "title": "ОНЛАЙН ТОГЛООМ ЯАЖ АЖИЛЛАДАГ ВЭ?",
+    "shapes": 32,
+    "overflow": []
+  },
+  {
+    "slide": 12,
+    "title": "ӨМНӨХ БА ОДООГИЙН ХУВИЛБАР",
+    "shapes": 14,
+    "overflow": []
+  },
+  {
+    "slide": 13,
+    "title": "LEARN: ДОХИОГ ҮГТЭЙ ХОЛБОХ",
+    "shapes": 11,
+    "overflow": []
+  },
+  {
+    "slide": 14,
+    "title": "БИЧЛЭГИЙН ЧАНАРЫГ ШАЛГАХ",
+    "shapes": 19,
+    "overflow": []
+  },
+  {
+    "slide": 15,
+    "title": "ДОХИОНЫ МЭДЭЭЛЭЛ ХЭРХЭН ХАДГАЛАГДДАГ ВЭ?",
+    "shapes": 23,
+    "overflow": []
+  },
+  {
+    "slide": 16,
+    "title": "ХЭМЖЭЭ БА ШАХАЛТ",
+    "shapes": 20,
+    "overflow": []
+  },
+  {
+    "slide": 17,
+    "title": "NORMALIZATION: ХЭЛБЭР БА ХӨДӨЛГӨӨН",
+    "shapes": 22,
+    "overflow": []
+  },
+  {
+    "slide": 18,
+    "title": "DTW: ӨӨР ХУРДТАЙ ХӨДӨЛГӨӨНИЙГ ТААРУУЛАХ",
+    "shapes": 121,
+    "overflow": []
+  },
+  {
+    "slide": 19,
+    "title": "ХЭЗЭЭ ҮГ ГЭЖ ЗӨВШӨӨРӨХ ВЭ?",
+    "shapes": 25,
+    "overflow": []
+  },
+  {
+    "slide": 20,
+    "title": "CONVERSATION: ДОХИОНООС ШУУД ТЕКСТ",
+    "shapes": 31,
+    "overflow": []
+  },
+  {
+    "slide": 21,
+    "title": "КАМЕР БА ӨГҮҮЛБЭРТ ТӨВЛӨРСӨН ИНТЕРФЭЙС",
+    "shapes": 7,
+    "overflow": []
+  },
+  {
+    "slide": 22,
+    "title": "ОДООГИЙН ХЭМЖСЭН ХУРД",
+    "shapes": 22,
+    "overflow": []
+  },
+  {
+    "slide": 23,
+    "title": "ТАНИЛТЫН ХУВЬ БА БАТАЛГААЖУУЛАЛТ",
+    "shapes": 12,
+    "overflow": []
+  },
+  {
+    "slide": 24,
+    "title": "ДАВУУ ТАЛ, ХЯЗГААР, ДАРААГИЙН АЛХАМ",
+    "shapes": 19,
+    "overflow": []
+  },
+  {
+    "slide": 25,
+    "title": "БИЧЛЭГ 01: 21 ЦЭГ → RPS",
+    "shapes": 12,
+    "overflow": []
+  },
+  {
+    "slide": 26,
+    "title": "БИЧЛЭГ 02: ХӨДӨЛГӨӨН → ТЕКСТ",
+    "shapes": 11,
+    "overflow": []
+  },
+  {
+    "slide": 27,
+    "title": "СУДАЛГАА БА ВИДЕО REFERENCE",
+    "shapes": 14,
+    "overflow": []
+  },
+  {
+    "slide": 28,
+    "title": "ДҮГНЭЛТ",
+    "shapes": 7,
+    "overflow": []
+  }
+]

@@ -136,3 +136,8 @@ Removed Learn explanatory hero, duplicated camera controls below the preview and
 Removed the competing Home marketing/duel hero, duplicated camera placeholders/buttons and the landmark frame slider. Consolidated repeated UI into presentation-only components, preserving acquisition refs and matching/recording algorithms. Kept manual game input, readiness/stake acceptance, result/rematch, email OTP, optional repeats, library and community review. Primary behavior change: permission requests in matches now require the centered camera button instead of firing automatically on room entry. Backend/rules/wallet/dictionary schemas are unchanged.
 
 Shared UI verification completed: 75/75 Node24 regression tests, Webpack and isolated Vercel/Turbopack builds, three headless Chromium interaction fixtures and production HTTP smoke passed. Screenshots reviewed; actual test cases, environment restrictions and provider/device limits are recorded in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md.
+
+
+## Vercel realtime follow-up — 2026-12-07
+
+Live game upgrades reproduced 308 redirect, then 500 for the old server's unsupported slashless path. The local fix aligns both Engine.IO endpoints and removes the Next redirect. Learn detection is browser-local and did not establish game-server readiness. Formatted room-code paste truncation and unnecessary free-room acceptance were also fixed. 82/82 Node24 tests, isolated Vercel production build and independent desktop/mobile browser contexts passed; physical camera and updated public deployment remain separate verification. One live account probe returned 503 and a later probe 401: provider availability was not claimed fixed. [Evidence](docs/REALTIME_FIX_2026-12-07.md).

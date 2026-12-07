@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // A WebSocket upgrade cannot follow Next's automatic /socket.io/ -> /socket.io
+  // redirect. Preserve both forms so already-open older clients can reconnect.
+  skipTrailingSlashRedirect: true,
   async headers() {
     return [{ source: '/:path*', headers: [
       { key: 'X-Content-Type-Options', value: 'nosniff' },

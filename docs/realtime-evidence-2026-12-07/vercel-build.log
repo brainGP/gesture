@@ -1,0 +1,58 @@
+WARNING! Due to `builds` existing in your configuration file, the Build and Development Settings defined in your Project Settings will not apply. Learn More: https://vercel.link/unused-build-settings
+WARNING: You should not upload the `.next` directory.
+Installing dependencies...
+
+up to date in 654ms
+
+23 packages are looking for funding
+  run `npm fund` for details
+Detected Next.js version: 16.4.6
+Running "npm run build"
+
+> hand-games@1.0.0 build
+> node scripts/check-deployment-env.mjs && next build
+
+▲ Next.js 16.4.6 (Turbopack)
+✓ Running next.config.mjs took 17ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 793ms
+  Running TypeScript ...
+  Finished TypeScript in 2ms ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/7) ...
+  Generating static pages using 7 workers (1/7) 
+  Generating static pages using 7 workers (3/7) 
+  Generating static pages using 7 workers (5/7) 
+✓ Generating static pages using 7 workers (7/7) in 294ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ○ /conversation
+├ ○ /learn
+└ ○ /rules
+
+Route (pages)
+─ ƒ /api/[...path]
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+Traced Next.js server files in: 17.835ms
+Created all serverless functions in: 174.551ms
+Collected static files (public/, static/, .next/static): 1.655ms
+{
+  "status": "ok",
+  "outputDir": "/private/tmp/handplay-realtime-stage-n1nsx3qh/.vercel/output",
+  "outputDirRelative": ".vercel/output",
+  "target": "production",
+  "message": "Build completed successfully.",
+  "next": [
+    {
+      "command": "vercel deploy",
+      "when": "Deploy the build output"
+    }
+  ]
+}

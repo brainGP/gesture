@@ -2,6 +2,7 @@
 import {CameraStage,CameraCountdown} from '@/components/studio/camera-stage';
 import {PageHeader} from '@/components/studio/page-header';
 import {serverUrl,socketOptions} from '@/lib/client-server';
+import {requestGameRoom} from '@/lib/game-connection';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
@@ -43,6 +44,7 @@ export default function Home() {
   const socketRef = useRef(null);
   const sessionRef = useRef(null);
   const roomRef = useRef(null);
+  const roomRequestRef = useRef(null);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -69,6 +71,7 @@ export default function Home() {
   const [finished, setFinished] = useState(null);
   const [loading, setLoading] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [connectionError, setConnectionError] = useState('');
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraBusy, setCameraBusy] = useState(false);
   const [shotFlash, setShotFlash] = useState(false);
@@ -117,17 +120,25 @@ export default function Home() {
     if (saved) {
       try { sessionRef.current = JSON.parse(saved); } catch { window.localStorage.removeItem('hand-games-session'); }
     }
-    let shared=false,connectedOnce=false;
+    let shared=false,connectedOnce=false,disposed=false,checkingHealth=false;
+    const healthController=new AbortController();
+    const resumeConnection=()=>{
+      if(document.visibilityState==='hidden')return;
+      if(!socket.connected)socket.connect();
+      else if(shared&&sessionRef.current?.code&&sessionRef.current?.playerKey)socket.emit('room:join',sessionRef.current);
+    };
+    window.addEventListener('online',resumeConnection);window.addEventListener('pageshow',resumeConnection);document.addEventListener('visibilitychange',resumeConnection);
     const heartbeat=window.setInterval(()=>{if(shared&&socket.connected&&sessionRef.current?.code)socket.emit('room:heartbeat');},10000);
     socket.on('connect', () => {
       if(connectedOnce)fetch(`${apiUrl}/api/auth/me`,{credentials:'include'}).then(r=>r.ok?r.json():null).then(data=>{if(data?.account)setAccount(data.account);}).catch(()=>{});
       connectedOnce=true;
       setSocketConnected(true);
-      setLoading(false);
+      setConnectionError('');
+      if(!roomRequestRef.current)setLoading(false);
       const session = sessionRef.current;
       if (session?.code && session?.playerKey && session?.name) socket.emit('room:join', { code: session.code, playerKey: session.playerKey, name: session.name });
     });
-    socket.on('disconnect', () => { setSocketConnected(false); setLoading(false); });
+    socket.on('disconnect', () => { setSocketConnected(false); setLoading(false);setConnectionError('Холболт тасарлаа. Дахин холбогдож байна…'); });
     socket.on('room:resume-needed',()=>{const session=sessionRef.current;if(session?.code&&session?.playerKey)socket.emit('room:join',session);});
     socket.on('room:joined', ({ code, playerKey,shared:isShared }) => {
       shared=isShared===true;
@@ -136,7 +147,7 @@ export default function Home() {
       setLoading(false);
     });
     socket.on('room:update', data => { if(Array.isArray(data.roundResults))setRoundResults(data.roundResults);setRoom(data); setGame(data.game); if (data.result) setFinished(data.result); if (['settling', 'finished'].includes(data.status)) stopCamera(); });
-    socket.on('app:error', ({ message: text }) => { notify(text); setLoading(false); });
+    socket.on('app:error', ({ message: text }) => { if(!roomRequestRef.current)notify(text); setLoading(false); });
     socket.on('round:result', result => { setRoundResults(results => results.some(entry=>entry.round===result.round)?results:[...results, result]); setRoundMessage(result.outcome); });
     socket.on('round:timeout', () => { setRoundMessage('20 секунд дууслаа — сонголтоо дахин хийнэ үү.'); });
     socket.on('match:started', ({ round = 1 } = {}) => { setFinished(null); if (round === 1) setRoundResults([]); setRoundMessage('Сонголтоо хий!'); fetch(`${apiUrl}/api/auth/me`, { credentials: 'include' }).then(res => res.ok ? res.json() : null).then(data => { if (data?.account) setAccount(data.account); }).catch(() => {}); });
@@ -146,8 +157,17 @@ export default function Home() {
       fetch(`${apiUrl}/api/auth/me`, { credentials: 'include' }).then(response => response.ok ? response.json() : null).then(data => { if (data?.account) setAccount(data.account); }).catch(() => {});
       fetch(`${apiUrl}/api/leaderboard`).then(response => response.ok ? response.json() : null).then(data => { if (data?.players) setLeaderboard(data.players); }).catch(() => {});
     });
-    socket.on('connect_error', () => { setSocketConnected(false); setLoading(false); notify('Тоглоомын сервертэй холбогдож чадсангүй. Дахин оролдоно уу.'); });
-    return () => { window.clearInterval(heartbeat);socket.disconnect(); socketRef.current = null; };
+    socket.on('connect_error', async() => {
+      setSocketConnected(false);setConnectionError('Тоглоомын сервертэй холбогдож чадсангүй. Дахин оролдоно уу.');
+      if(checkingHealth)return;checkingHealth=true;
+      try{
+        const response=await fetch(`${apiUrl}/api/realtime/health`,{cache:'no-store',credentials:'include',signal:healthController.signal});
+        const status=await response.json();
+        if(!disposed&&!socket.connected&&status.code==='REALTIME_UNAVAILABLE')setConnectionError(status.error);
+      }catch{/* The socket retry remains authoritative when diagnostics are unavailable. */}
+      finally{checkingHealth=false;}
+    });
+    return () => { disposed=true;healthController.abort();roomRequestRef.current?.abort();roomRequestRef.current=null;window.clearInterval(heartbeat);window.removeEventListener('online',resumeConnection);window.removeEventListener('pageshow',resumeConnection);document.removeEventListener('visibilitychange',resumeConnection);socket.removeAllListeners();socket.disconnect(); socketRef.current = null; };
   }, [notify]);
 
   async function requestEmailCode() {
@@ -184,36 +204,46 @@ export default function Home() {
     } catch (error) { notify(error.message || t('Сервертэй холбогдож чадсангүй.', 'Could not reach the account server.')); }
   }
 
+  async function sendRoomRequest(event,data){
+    if(roomRequestRef.current)return;
+    const controller=new AbortController();roomRequestRef.current=controller;setLoading(true);
+    try{await requestGameRoom(socketRef.current,event,data,{signal:controller.signal});}
+    catch(error){if(error.name!=='AbortError')notify(error.message);}
+    finally{if(roomRequestRef.current===controller){roomRequestRef.current=null;setLoading(false);}}
+  }
+
   function createRoom() {
+    if(roomRequestRef.current)return;
     const name = playerName.trim() || account?.name || '';
     if (!name) return notify('Нэрээ оруулна уу.');
-    if (!socketRef.current?.connected) return notify('Сервертэй холбогдож байна. Түр хүлээгээд дахин оролдоно уу.');
     sessionRef.current = { name }; window.localStorage.setItem('hand-games-session', JSON.stringify({ name }));
-    setLoading(true); socketRef.current.emit('room:create', { name, game, stake: playBot ? '' : stake, bestOf, bot: playBot, coinBet: playBot || !account ? 0 : coinBet });
+    void sendRoomRequest('room:create', { name, game, stake: playBot ? '' : stake, bestOf, bot: playBot, coinBet: playBot || !account ? 0 : coinBet });
   }
 
   function joinRoom() {
+    if(roomRequestRef.current)return;
     const name = joinName.trim() || account?.name || '';
     const code = joinCode.replace(/\D/g, '');
     if (!name) return notify('Нэрээ оруулна уу.');
     if (code?.length !== 6) return notify('6 оронтой өрөөний код оруулна уу.');
-    if (!socketRef.current?.connected) return notify('Сервертэй холбогдож байна. Түр хүлээгээд дахин оролдоно уу.');
     sessionRef.current = { name }; window.localStorage.setItem('hand-games-session', JSON.stringify({ name }));
-    setLoading(true); socketRef.current.emit('room:join', { name, code });
+    void sendRoomRequest('room:join', { name, code });
   }
 
   function startRematch() {
+    if(roomRequestRef.current)return;
     const name = playerName.trim() || account?.name || sessionRef.current?.name || '';
     if (!name || !socketRef.current?.connected) return notify(t('Сервертэй холбогдоод дахин оролдоно уу.', 'Reconnect to the game server and try again.'));
     socketRef.current.emit('room:leave');
     sessionRef.current = { name }; window.localStorage.setItem('hand-games-session', JSON.stringify({ name }));
     stopCamera(); setRoom(null); setFinished(null); setRoundResults([]); setRoundMessage(''); setLoading(true);
-    socketRef.current.emit('room:create', { name, game: room.game, stake: room.stake || '', bestOf: room.bestOf, bot: room.bot, coinBet: room.coinBet || 0 });
+    void sendRoomRequest('room:create', { name, game: room.game, stake: room.stake || '', bestOf: room.bestOf, bot: room.bot, coinBet: room.coinBet || 0 });
   }
 
   function openRules() { setRulesOpen(true); }
 
   function leaveRoom() {
+    roomRequestRef.current?.abort();roomRequestRef.current=null;setLoading(false);
     stopCamera();
     socketRef.current?.emit('room:leave'); setRoom(null); setFinished(null); setRoundResults([]); setRoundMessage('');
     sessionRef.current = null; window.localStorage.removeItem('hand-games-session');
@@ -390,6 +420,7 @@ export default function Home() {
   return <div className="site-shell home-shell">
     <PageHeader title="Handplay" backHref={null} links={[{href:'/',label:t('Тоглоом','Games'),active:true},{href:'/learn',label:'Learn'},{href:'/conversation',label:t('Ярилцах','Conversation')}]}> <button className="studio-language" onClick={()=>setLanguage(value=>value==='mn'?'en':'mn')} aria-label="Change language">{language==='mn'?'EN':'MN'}</button><div className="account-area">{account?<><span className="wallet-pill"><Coins size={14}/>{account.coins}</span><button className="account-button" onClick={signOut}>{account.name} · {t('Гарах','Sign out')}</button></>:<button className="account-button" onClick={()=>{setAuthOpen(true);setAuthMessage('');}}>{t('Нэвтрэх','Sign in')}</button>}</div></PageHeader>
     <main className="page-wrap">
+      {!socketConnected&&<div className="game-connection-status" role="status"><span>{connectionError?t(connectionError,'Connection interrupted. Reconnecting to the game server…'):t('Тоглоомын сервертэй холбогдож байна…','Connecting to the game server…')}</span>{connectionError&&<button type="button" onClick={()=>{setConnectionError('');socketRef.current?.connect();}}>{t('Дахин холбох','Reconnect')}</button>}</div>}
       {!room ? <>
         <section className="home-intro"><h1>{t('Хамт тоглоё.','Play together.')}</h1><button type="button" className="studio-help" onClick={openRules}><CircleHelp size={16}/>{t('Дүрэм','Rules')}</button></section>
         <section className="lobby-section" id="games">
@@ -412,7 +443,7 @@ export default function Home() {
               <Button className="button button-primary" disabled={loading} onClick={createRoom}><span>{loading ? t('ӨРӨӨ ҮҮСГЭЖ БАЙНА…', 'CREATING ROOM…') : t('ӨРӨӨ ҮҮСГЭХ', 'CREATE ROOM')}</span><ArrowRight size={17}/></Button><div className="trust-note"><LockKeyhole size={13}/> {t('МӨНГӨ ДАМЖУУЛАХГҮЙ · НУУЦ СОНГОЛТ', 'NO CASH · SECRET MOVES')}</div>
             </Card>
             <Card className="panel join-panel"><div className="panel-heading"><div><span className="panel-heading-icon panel-heading-icon-blue"><Users size={16}/></span><div><div className="panel-kicker">{t('НАЙЗЫН УРИЛГААР', 'JOIN A FRIEND')}</div><h3>{t('Кодоор нэгдэх', 'Join with a code')}</h3></div></div></div>
-              <label className="field-label" htmlFor="join-name">{t('ТОГЛОГЧИЙН НЭР', 'PLAYER NAME')}</label><Input id="join-name" className="text-field" maxLength={18} placeholder={account?.name || t('Нэрээ оруул', 'Enter your name')} autoComplete="nickname" value={joinName} onChange={event => setJoinName(event.target.value)}/><label className="field-label" htmlFor="join-code">{t('6 ОРОНТОЙ КОД', '6-DIGIT ROOM CODE')}</label><Input id="join-code" className="text-field code-input" inputMode="numeric" maxLength={6} placeholder="000000" value={joinCode} onChange={event => setJoinCode(event.target.value.replace(/\D/g, '').slice(0, 6))}/><Button variant="outline" className="button button-secondary" disabled={loading} onClick={joinRoom}><span>{loading ? t('ХОЛБОГДОЖ БАЙНА…', 'CONNECTING…') : t('ӨРӨӨНД НЭГДЭХ', 'JOIN ROOM')}</span><ArrowRight size={17}/></Button>
+              <label className="field-label" htmlFor="join-name">{t('ТОГЛОГЧИЙН НЭР', 'PLAYER NAME')}</label><Input id="join-name" className="text-field" maxLength={18} placeholder={account?.name || t('Нэрээ оруул', 'Enter your name')} autoComplete="nickname" value={joinName} onChange={event => setJoinName(event.target.value)}/><label className="field-label" htmlFor="join-code">{t('6 ОРОНТОЙ КОД', '6-DIGIT ROOM CODE')}</label><Input id="join-code" className="text-field code-input" inputMode="numeric" maxLength={6} placeholder="000000" value={joinCode} onPaste={event=>{event.preventDefault();setJoinCode(event.clipboardData.getData('text').replace(/\D/g,'').slice(0,6));}} onChange={event => setJoinCode(event.target.value.replace(/\D/g, '').slice(0, 6))}/><Button variant="outline" className="button button-secondary" disabled={loading} onClick={joinRoom}><span>{loading ? t('ХОЛБОГДОЖ БАЙНА…', 'CONNECTING…') : t('ӨРӨӨНД НЭГДЭХ', 'JOIN ROOM')}</span><ArrowRight size={17}/></Button>
             </Card>
           </div>
           <details className="studio-disclosure home-rankings"><summary>{t('Чансаа ба coin','Rankings & coins')}</summary>          <div className="daily-coins"><Coins size={20}/><div><b>{t('ӨДӨР БҮР +100 COIN', '+100 COINS EVERY DAY')}</b><p>{t('Улаанбаатарын цагаар өдөрт нэг удаа нэвтрэхэд автоматаар авна. Алгассан өдрийн шагнал хуримтлагдахгүй. Coin нь бодит мөнгө биш; цэнэглэлт, татан авалт байхгүй.', 'Automatically credited on your first visit each day (Ulaanbaatar time). Missed days do not accumulate. Virtual coins only; no top-ups or withdrawals.')}</p></div></div><Card className="leaderboard-card"><div className="leaderboard-title"><span><small>GLOBAL LADDER</small><b>{language === 'mn' ? 'ТОГЛОГЧДЫН ЭРЭМБЭ' : 'PLAYER RANKINGS'}</b></span><span className="rank-caption">RATING / WINS</span></div>{leaderboard.length ? <div className="leaderboard-list">{leaderboard.slice(0,5).map(player => <div className="leaderboard-row" key={player.rank}><b className="leader-rank">{String(player.rank).padStart(2,'0')}</b><span>{player.name}</span><small>{player.wins} W</small><strong>{player.rating}</strong></div>)}</div> : <p className="leaderboard-empty">{language === 'mn' ? 'Эхний тоглолтууд дуусмагц чансаа энд гарна.' : 'Rankings appear after the first matches.'}</p>}</Card>
@@ -421,7 +452,7 @@ export default function Home() {
         </section>
       </> : <section className="room-view">
         <div className="room-topline"><Button variant="ghost" className="back-link" onClick={leaveRoom}><ArrowLeft size={15}/> {t('ГАРАХ', 'LEAVE')}</Button><div className="room-code-label">MATCH ID</div><Button variant="outline" className="room-code" onClick={() => navigator.clipboard?.writeText(code).then(() => notify(t('Өрөөний код хуулагдлаа.', 'Room code copied.'))).catch(() => notify(`${t('Код', 'Code')}: ${code}`))}><span>{code.slice(0,3)}-{code.slice(3)}</span><Copy size={15}/></Button></div>
-        <div className="room-heading"><Badge className={`phase-badge ${room.status === 'playing' ? 'phase-playing' : ''} ${!socketConnected ? 'phase-disconnected' : ''}`}>{!socketConnected ? t('СЕРВЕРТЭЙ ДАХИН ХОЛБОГДОЖ БАЙНА', 'RECONNECTING TO SERVER') : room.status === 'starting' ? t('COIN ТҮГЖИЖ БАЙНА', 'RESERVING STAKES') : room.status === 'countdown' ? `${t('ЭХЛЭХЭД', 'STARTS IN')} ${room.countdown}` : room.status === 'settling' ? t('ШАГНАЛ ШИЛЖҮҮЛЖ БАЙНА', 'SETTLING POT') : room.status === 'lobby' ? t('ТОГЛОГЧ ХҮЛЭЭЖ БАЙНА', 'WAITING FOR PLAYER') : room.status === 'playing' ? `${t('ҮЕ', 'ROUND')} ${room.round}` : room.status === 'intermission' ? t('ҮЕИЙН ЗАВСАРЛАГА', 'ROUND BREAK') : t('ТОГЛОЛТ ДУУССАН', 'MATCH COMPLETE')}</Badge><h1>{finished?(finished.reason==='draw'?t('Тэнцлээ','Draw'):finished.winnerName):t(gameTitle(room.game),room.game==='rps'?'Rock, paper, scissors':room.game==='count'?'Finger count':room.game==='guess'?'Number guess':'Finger cycle')}</h1>{!socketConnected&&<p>{t('Холболт сэргээгдэхэд тоглолт үргэлжилнэ.','Your match resumes when the connection returns.')}</p>}</div>
+        <div className="room-heading"><Badge className={`phase-badge ${room.status === 'playing' ? 'phase-playing' : ''} ${!socketConnected ? 'phase-disconnected' : ''}`}>{!socketConnected ? t('СЕРВЕРТЭЙ ДАХИН ХОЛБОГДОЖ БАЙНА', 'RECONNECTING TO SERVER') : room.status === 'starting' ? t('COIN ТҮГЖИЖ БАЙНА', 'RESERVING STAKES') : room.status === 'countdown' ? `${t('ЭХЛЭХЭД', 'STARTS IN')} ${room.countdown}` : room.status === 'settling' ? t('ШАГНАЛ ШИЛЖҮҮЛЖ БАЙНА', 'SETTLING POT') : room.status === 'lobby' ? room.players.filter(player=>player.connected&&!player.eliminated).length<2 ? t('ТОГЛОГЧ ХҮЛЭЭЖ БАЙНА', 'WAITING FOR PLAYER') : t('БЭЛЭН БОЛОХЫГ ХҮЛЭЭЖ БАЙНА','READY WHEN YOU ARE') : room.status === 'playing' ? `${t('ҮЕ', 'ROUND')} ${room.round}` : room.status === 'intermission' ? t('ҮЕИЙН ЗАВСАРЛАГА', 'ROUND BREAK') : t('ТОГЛОЛТ ДУУССАН', 'MATCH COMPLETE')}</Badge><h1>{finished?(finished.reason==='draw'?t('Тэнцлээ','Draw'):finished.winnerName):t(gameTitle(room.game),room.game==='rps'?'Rock, paper, scissors':room.game==='count'?'Finger count':room.game==='guess'?'Number guess':'Finger cycle')}</h1>{!socketConnected&&<p>{t('Холболт сэргээгдэхэд тоглолт үргэлжилнэ.','Your match resumes when the connection returns.')}</p>}</div>
         <div className="match-layout">
           <div className="match-main">
             <Card className="match-roster"><div className="roster-label">{t('ТОГЛОГЧИД', 'PLAYERS')} · BEST OF {room.bestOf} <span>{room.players.length}/{room.maxPlayers}</span></div><div className="players">{room.players.map((player, index) => <div className={`player-card ${index === room.myIndex ? 'is-me' : ''} ${player.connected ? '' : 'disconnected'}`} key={`${player.name}-${index}`}><span className={`player-avatar avatar-${index % 4}`}>{String(index + 1).padStart(2,'0')}</span><span className="player-info"><b>{player.name}{player.isBot && <small> / BOT</small>}{index === room.myIndex && <small> / YOU</small>}</b><span>{room.status === 'finished' ? t('ТОГЛОЛТ ДУУССАН', 'MATCH COMPLETE') : !player.connected ? t('ХОЛБОЛТ ТАСАРСАН', 'DISCONNECTED') : room.status === 'lobby' ? player.accepted ? player.ready ? t('БЭЛЭН', 'READY') : t('БЭЛЭН БИШ', 'NOT READY') : t('СОРИЛТЫГ ЗӨВШӨӨРНӨ ҮҮ', 'ACCEPT THE CHALLENGE') : room.status === 'intermission' ? player.eliminated ? t('ХАСАГДСАН', 'ELIMINATED') : player.ready ? t('ДАРААГИЙН ҮЕД БЭЛЭН', 'READY FOR NEXT ROUND') : t('БЭЛЭН БИШ', 'NOT READY') : player.hasPlayed ? t('СОНГОЛТ ТҮГЖИГДСЭН', 'MOVE LOCKED') : player.eliminated ? t('ХАСАГДСАН', 'ELIMINATED') : t('ДОХИО ХҮЛЭЭЖ БАЙНА', 'WAITING FOR MOVE')}</span></span><strong className="player-score">{player.score}</strong><i className={player.connected ? 'player-online' : ''}/></div>)}</div></Card>

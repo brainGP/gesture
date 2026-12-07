@@ -1,0 +1,9 @@
+{"node":"v26.13.1","platform":"darwin","arch":"arm64","cpu":"Apple M2","source":"synthetic fixtures; not webcam data","schemaVersion":3}
+{"hands":1,"method":"deflate-1","bytes":77250,"storedBytes":34896,"savedPercent":54.8,"encodeP50":0.7999999999999972,"encodeP95":0.8609170000000006,"decodeP50":0.21729200000000048,"decodeP95":0.23508299999998883}
+{"hands":1,"method":"deflate-3","bytes":77250,"storedBytes":34856,"savedPercent":54.9,"encodeP50":0.778207999999978,"encodeP95":0.8664590000000061,"decodeP50":0.2075839999999971,"decodeP95":0.2237909999999772}
+{"hands":1,"method":"deflate-6","bytes":77250,"storedBytes":34867,"savedPercent":54.9,"encodeP50":1.0117500000000064,"encodeP95":1.0725840000000062,"decodeP50":0.19787500000001046,"decodeP95":0.21195800000000986}
+{"hands":1,"method":"brotli-4","bytes":77250,"storedBytes":34378,"savedPercent":55.5,"encodeP50":0.47604200000000674,"encodeP95":0.5283750000000111,"decodeP50":0.2945829999999887,"decodeP95":0.34183299999997985}
+{"hands":2,"method":"deflate-1","bytes":153750,"storedBytes":69289,"savedPercent":54.9,"encodeP50":1.5065830000000346,"encodeP95":1.7347500000000196,"decodeP50":0.3908339999999839,"decodeP95":0.41149999999998954}
+{"hands":2,"method":"deflate-3","bytes":153750,"storedBytes":69227,"savedPercent":55,"encodeP50":1.5792500000000018,"encodeP95":1.6521250000000123,"decodeP50":0.3821659999999838,"decodeP95":0.39954199999999673}
+{"hands":2,"method":"deflate-6","bytes":153750,"storedBytes":68781,"savedPercent":55.3,"encodeP50":2.031708000000094,"encodeP95":2.085083000000054,"decodeP50":0.35208399999999074,"decodeP95":0.3695830000000342}
+{"hands":2,"method":"brotli-4","bytes":153750,"storedBytes":67830,"savedPercent":55.9,"encodeP50":0.9750420000000304,"encodeP95":1.0245840000000044,"decodeP50":0.5244999999999891,"decodeP95":0.5670840000000226}

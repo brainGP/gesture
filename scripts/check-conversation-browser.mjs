@@ -12,7 +12,7 @@ const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAY
 const port=18191,url=`http://127.0.0.1:${port}`;
 const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{cwd:process.env.CONVERSATION_TEST_DIR||new URL('..',import.meta.url),stdio:'ignore'});
 let browser,remotePeer;
-const remoteHttp=createServer(),remoteIo=new Server(remoteHttp,{cors:{origin:url,credentials:true}});
+const remoteHttp=createServer(),remoteIo=new Server(remoteHttp,{addTrailingSlash:false,cors:{origin:url,credentials:true}});
 const remoteRooms=installConversationRooms(remoteIo,async()=>({_id:'fixture-account',displayName:'Online tester'}));
 try{
  await new Promise(resolve=>remoteHttp.listen(18192,'127.0.0.1',resolve));
@@ -37,7 +37,7 @@ try{
  await page.route('**/api/auth/me',route=>route.fulfill({status:signedIn?200:401,json:{account:signedIn?{id:'owner',name:'Tester'}:null}}));
  await page.route('**/api/signs/mine',route=>route.fulfill({json:{ownerId:'owner',signs:[{_id:'hello',meaning:'Сайн уу',gloss:'Hello',samples:[sample]},...(ambiguous?[{_id:'other',meaning:'Өөр үг',gloss:'Other',samples:[sample]}]:[{_id:'bye',meaning:'Баяртай',gloss:'Goodbye',samples:[byeSample]}])]}}));
  // Bridge the production websocket-only client to an isolated Socket.IO server.
- await page.routeWebSocket('**/socket.io/**',route=>{
+ await page.routeWebSocket('**/socket.io**',route=>{
   const incoming=new URL(route.url());
   const upstream=new WebSocket(`ws://127.0.0.1:18192${incoming.pathname.replace('/api/realtime/socket.io','/socket.io')}${incoming.search}`),queued=[];
   route.onMessage(message=>{if(upstream.readyState===WebSocket.OPEN)upstream.send(message);else queued.push(message);});
@@ -47,7 +47,7 @@ try{
   route.onClose(()=>upstream.close());
  });
  let patched=false;
- await page.route('**/_next/static/chunks/**',async route=>{
+ await page.route(/\/_next\/static\/(?:immutable\/)?chunks\/.*\.js(?:\?.*)?$/,async route=>{
   const response=await route.fetch();let body=await response.text();
   if(!body.includes('Камерын хэсэг нээгдсэнгүй')){await route.fulfill({response});return;}
   const expression=/(let\{FilesetResolver:\w+,HandLandmarker:\w+\}=)(await (?:Promise\.all\(\[.*?\]\)\.then\(\w+\.bind\(\w+,\d+\)\)|\w+\.A\(\d+\)))/;

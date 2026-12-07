@@ -151,3 +151,8 @@ Minimal Learn path: enter MN/English meanings → centered camera start → reco
 The accepted Learn visual language now extends to Home, matches, Rules and account dialogs. Home prioritizes game → create/join; optional stake/challenge and ranks/coin details are collapsed. Game roster/readiness remains above the camera, round results below; accessible manual input remains available. Camera activation is an explicit centered action in all camera routes; game rooms no longer request permission automatically on entry. Learn recording and game start countdowns share one centered overlay. Playback replaces the seek slider with play/pause and replay. Shared PageHeader keeps centered titles and compact navigation on phones.
 
 Shared UI verification completed: 75/75 Node24 regression tests, Webpack and isolated Vercel/Turbopack builds, three headless Chromium interaction fixtures and production HTTP smoke passed. Screenshots reviewed; actual test cases, environment restrictions and provider/device limits are recorded in SIGN_LANGUAGE_IMPLEMENTATION_PLAN.md.
+
+
+## Realtime transport design correction — 2026-12-07
+
+Preserve native Node WebSockets plus the existing Mongo shared store. Canonical client paths omit a trailing slash, and the server supports old slash clients; edge routing must never redirect an upgrade. Room creation waits for a connection and has a bounded response wait, with no automatic mutation replay after disconnect. Mobile visibility/pageshow/online events restore the saved room seat; formatted invite-code paste normalizes before maxLength. Camera/recognition remains independent and unchanged. [Transport details](docs/REALTIME_FIX_2026-12-07.md).

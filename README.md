@@ -21,7 +21,7 @@ Next.js дээрх Монгол/Англи хэлний UI-тай, олон тө
 3. Хоёр терминал нээгээд `npm run dev` болон `npm run dev:server` ажиллуул.
 4. `http://localhost:3000`-ийг нээгээд тоглоомын өрөө үүсгэ. Хоёр дахь төхөөрөмжөөс ашиглахдаа `APP_ORIGIN` болон `NEXT_PUBLIC_GAME_SERVER_URL`-ийг тухайн төхөөрөмж хүрч болох HTTPS домэйн/серверийн хаягаар тохируул.
 
-Камерын API нь HTTPS эсвэл localhost шаардана. Өрөөнд ороход камерын зөвшөөрлийг автоматаар асууна; зөвшөөрөөгүй эсвэл камераа унтраасан үед камераа шалгах товчоор дахин асааж болно. Гар танилт MediaPipe-ээр браузер дээр ажиллаж, 3D гарын цэгүүдийн хурууны үеийн өнцөг болон алганы чиглэлийг ашиглан дохиог ангилна. Тоглоомын сонголтын нэр л realtime сервер лүү явна. Камерын дүрс болон аудио дамжихгүй. Камераас гараа түр холдуулсан ч сүүлийн танигдсан дохио харагдсаар байх бөгөөд шинэ дохио тогтвортой 1.1 секунд танигдсаны дараа сонголт түгжигдэнэ; камераа ашиглахгүй үед хүртээмжийн үүднээс сонголтын товчнууд бий.
+Камерын API нь HTTPS эсвэл localhost шаардана. Өрөөнд ороод камерын төвийн «Камер асаах» товчийг дарж зөвшөөрөл өгнө. Зөвшөөрөөгүй эсвэл камераа унтраасан үед ижил товчоор дахин оролдоно. Гар танилт MediaPipe-ээр браузер дээр ажиллаж, 3D гарын цэгүүдийн хурууны үеийн өнцөг болон алганы чиглэлийг ашиглан дохиог ангилна. Тоглоомын сонголтын нэр л realtime сервер лүү явна. Камерын дүрс болон аудио дамжихгүй. Камераас гараа түр холдуулсан ч сүүлийн танигдсан дохио харагдсаар байх бөгөөд шинэ дохио тогтвортой 1.1 секунд танигдсаны дараа сонголт түгжигдэнэ; камераа ашиглахгүй үед хүртээмжийн үүднээс сонголтын товчнууд бий.
 
 Хоёр тоглогч эхний удаа бэлэн болсны дараа серверийн удирдлагатай 3 секундын тоолол камерын хэсгийн төвд гарна. Best-of тоглолтын үе бүрийн үр дүн, явцын оноог камер дээр харуулсны дараа дараагийн үеийн 3 секундын тоолол автоматаар эхэлнэ; дахин бэлэн товч дарах шаардлагагүй. Танигдсан дохио камерын баруун доод буланд харагдаж, сонголт түгжигдэхэд богино гэрлийн анивчилт гарна. Үе бүрийн үр дүн хадгалагдан харагдах ба эцсийн ялалт/ялагдал камерын дэлгэц дээр гарна.
 
@@ -125,3 +125,10 @@ Learn-ийн үндсэн харагдац: хоёр утгын input + каме
 ### Shared UI components
 
 Home, Learn, Conversation, matches and Rules share the same simple dark-green presentation. Camera access starts from a centered button, with a shared centered countdown and persistent video/landmark layers. Landmark replay uses play/pause + replay; there is no seek slider. The reusable components are in `components/studio/`, with shared styles in `app/studio.css`. Existing detection/recording logic remains in its original consumers. Optional stakes, rankings, repeats and help are available through disclosure controls. Local UI checks: `scripts/check-studio-browser.mjs`, `scripts/check-sign-capture-browser.mjs`, `scripts/check-conversation-browser.mjs`; provide PLAYWRIGHT_MODULE/PLAYWRIGHT_BROWSERS_PATH for external test tooling, and optionally PLAYWRIGHT_CHANNEL. These scripts use synthetic tracking and mocked mail, not physical-camera accuracy or provider-delivery proof.
+
+
+### Vercel тоглоомын холболт — 2026-12-07
+
+Socket.IO upgrade-ийн өмнөх slash redirect-ийг зассан. Client/server `addTrailingSlash:false`, Next `skipTrailingSlashRedirect:true` тохиргоонуудыг хамтад нь redeploy хийнэ. `/api/realtime/health` нь shared backend-ийн readiness-г 200/503-аар харуулна. Түр холболт тасрахад persistent reconnect status, нэг pending create/join, foreground resume ажиллана. Өрөөний `123-456` кодыг paste хийхэд бүтэн 6 цифр авна; бооцоо/сорилтгүй хүн шууд ready дарна.
+
+82/82 Node24 regression tests, isolated Vercel production build болон хоёр browser context-ийн desktop/mobile multiplayer шалгалт давсан. Эдгээр нь шинэ public deployment/физик камерын баталгаа биш. [Бодит алдаа, өөрчлөлт, шалгалт](docs/REALTIME_FIX_2026-12-07.md). Redeploy дараах guest-only шалгалт: `node scripts/check-live-realtime.mjs https://your-domain.com --play`.

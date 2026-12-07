@@ -150,6 +150,10 @@ export async function handleApi(req, res) {
   if (origin && !allowedOrigins.has(origin)) return json(res, 403, { error: 'Origin rejected.' });
   if (origin) { res.setHeader('access-control-allow-origin', origin); res.setHeader('access-control-allow-credentials', 'true'); res.setHeader('vary', 'Origin'); }
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': origin || ORIGIN, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' }); return res.end(); }
+  if(req.method==='GET'&&new URL(req.url,'http://localhost').pathname.replace(/\/+$/,'')==='/api/realtime/health'){
+    try{if(sharedMode)await ensureRealtime();return json(res,200,{ok:true,database:mongoose.connection.readyState===1?'connected':'offline',realtime:sharedMode?'shared':'standalone'});}
+    catch{return json(res,503,{ok:false,error:'Тоглоомын сервер түр бэлэн биш байна. Дахин оролдоно уу.',code:'REALTIME_UNAVAILABLE'});}
+  }
   if(sharedMode){try{await ensureBackend();}catch{return json(res,503,{error:'Backend initialization unavailable. Check deployment environment and MongoDB Atlas.'});}}
   const path = new URL(req.url, 'http://localhost').pathname;
   const maxBodyBytes = ['/api/signs/contributions','/api/signs/mine'].includes(path) ? MAX_SIGN_REQUEST_BYTES : 8192;
@@ -311,9 +315,9 @@ const server = createServer((req, res) => {
   if (req.url.startsWith('/api/')) { void handleApi(req, res); return; }
   res.writeHead(404); res.end('Not found');
 });
-const io = new Server(server, {path:sharedMode?'/api/realtime/socket.io':'/socket.io',cors:{origin:[...allowedOrigins],credentials:true,methods:['GET','POST']},allowRequest:async(req,done)=>{
+const io = new Server(server, {path:sharedMode?'/api/realtime/socket.io':'/socket.io',addTrailingSlash:false,cors:{origin:[...allowedOrigins],credentials:true,methods:['GET','POST']},allowRequest:async(req,done)=>{
   if(!allowedOrigins.has(req.headers.origin))return done(null,false);
-  if(sharedMode){try{await ensureRealtime();if(!await sharedStore.rate('socket-handshake',requestIp(req),60,60000))return done(null,false);}catch{return done(null,false);}}
+  if(sharedMode){try{await ensureRealtime();if(!await sharedStore.rate('socket-handshake',requestIp(req),60,60000))return done(null,false);}catch(error){console.error('Realtime initialization failed.',{name:error.name,code:error.codeName||error.code||'unavailable'});return done(null,false);}}
   done(null,true);
 },maxHttpBufferSize:1e5,transports:sharedMode?['websocket']:['polling','websocket']});
 async function authenticate(request){
@@ -514,7 +518,7 @@ if(!sharedMode)io.on('connection', socket => {
       player.socketId = socket.id; player.name = name;
     }
     else {
-      const key = randomUUID(); player = { key, name, accountId: socket.data.accountId, socketId: socket.id, ready: false, accepted: false, eliminated: false }; room.players.set(key, player); room.scores.set(key, 0);
+      const key = randomUUID(); player = { key, name, accountId: socket.data.accountId, socketId: socket.id, ready: false, accepted: !room.stake&&room.coinBet===0, eliminated: false }; room.players.set(key, player); room.scores.set(key, 0);
       if (room.players.size > 2) room.bestOf = 1;
     }
     room.lastActivity = Date.now(); socket.data.key = player.key; socket.data.roomCode = code; socket.join(code); socket.emit('room:joined', { code, playerKey: player.key }); broadcast(room);

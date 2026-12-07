@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-07",
+  "baseCommit": "c6dd8d8",
+  "tests": {
+    "node": "24.23.0",
+    "passed": 82,
+    "failed": 0
+  },
+  "build": "Vercel CLI 68.5 production, synthetic env",
+  "routes": "canonical and legacy socket paths reach native Node24/300s without redirect",
+  "browser": [
+    "desktop/mobile multiplayer",
+    "Studio camera/countdown",
+    "Learn capture",
+    "Conversation local/online"
+  ],
+  "realCamera": "not tested",
+  "production": "old public deployment reproduced 308; updated deployment pending"
+}

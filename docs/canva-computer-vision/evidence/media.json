@@ -1,0 +1,26 @@
+[
+  {
+    "file": "01_landmarks_rps.webm",
+    "durationSeconds": 12,
+    "fps": 15,
+    "dimensions": [
+      1280,
+      720
+    ],
+    "format": "WebM VP9",
+    "classification": "synthetic teaching animation",
+    "realCamera": false
+  },
+  {
+    "file": "02_gesture_to_text.webm",
+    "durationSeconds": 10,
+    "fps": 15,
+    "dimensions": [
+      1280,
+      720
+    ],
+    "format": "WebM VP9",
+    "classification": "synthetic teaching animation",
+    "realCamera": false
+  }
+]

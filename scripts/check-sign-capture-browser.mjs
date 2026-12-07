@@ -33,7 +33,7 @@ try{
  // Test-only response substitution: exercise the production page with predictable
  // landmark outputs. No test hook or alternate model is added to app source.
  let patched=false;
- await page.route('**/_next/static/chunks/**',async route=>{
+ await page.route(/\/_next\/static\/(?:immutable\/)?chunks\/.*\.js(?:\?.*)?$/,async route=>{
   const response=await route.fetch();let body=await response.text();
   if(!body.includes('Camera preview could not be opened.')){await route.fulfill({response});return;}
   const expression=/(let\{FilesetResolver:\w+,HandLandmarker:\w+\}=)(await (?:Promise\.all\(\[.*?\]\)\.then\(\w+\.bind\(\w+,\d+\)\)|\w+\.A\(\d+\)))/;

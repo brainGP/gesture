@@ -4,6 +4,7 @@ node_modules
 .next
 .git
 .DS_Store
+docs
 tests
 scripts/check-*-browser.mjs
 scripts/measure-*.mjs

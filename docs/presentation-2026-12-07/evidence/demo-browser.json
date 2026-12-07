@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "checks": [
+    "initial controls",
+    "start with simulated stream/model",
+    "no hand disables bot",
+    "stop releases camera",
+    "permission denial recovers controls",
+    "mobile no horizontal overflow",
+    "server excludes env",
+    "no uncaught browser error"
+  ],
+  "note": "Simulated browser fixtures. Real CDN/model download, permission popup, webcam recognition not validated."
+}

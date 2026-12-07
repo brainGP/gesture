@@ -30,11 +30,11 @@ try{
  await page.route('**/api/auth/request-code',r=>r.fulfill({json:{ok:true}}));
  await page.route('**/api/auth/verify-code',r=>{signedIn=true;return r.fulfill({json:{account}});});
  await page.route('**/api/auth/logout',r=>{signedIn=false;return r.fulfill({json:{ok:true}});});
- await page.routeWebSocket('**/socket.io/**',route=>{
+ await page.routeWebSocket('**/socket.io**',route=>{
   const u=new URL(route.url()),upstream=new WebSocket(`ws://127.0.0.1:18194${u.pathname.replace('/api/realtime/socket.io','/socket.io')}${u.search}`,{headers:{origin:url}}),queue=[];
   route.onMessage(m=>upstream.readyState===WebSocket.OPEN?upstream.send(m):queue.push(m));upstream.addEventListener('open',()=>queue.splice(0).forEach(m=>upstream.send(m)));upstream.addEventListener('message',e=>route.send(e.data));upstream.addEventListener('close',()=>route.close());route.onClose(()=>upstream.close());
  });
- await page.route('**/_next/static/chunks/**',async route=>{
+ await page.route(/\/_next\/static\/(?:immutable\/)?chunks\/.*\.js(?:\?.*)?$/,async route=>{
   const response=await route.fetch();let body=await response.text();
   if(body.includes('minHandDetectionConfidence')&&body.includes('Permissions-Policy header')){
    const pattern=/(let\{FilesetResolver:\w+,HandLandmarker:\w+\}=)(await (?:Promise\.all\(\[.*?\]\)\.then\(\w+\.bind\(\w+,\d+\)\)|\w+\.A\(\d+\)))/;

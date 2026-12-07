@@ -1,0 +1,18 @@
+{
+  "first": "5919f5d",
+  "current": "c6dd8d8",
+  "classifierUnchanged": true,
+  "initialLearn": {
+    "maxFrames": 30,
+    "requiredTakes": 5,
+    "encoding": "msl-landmarks-12bit-v1"
+  },
+  "initialConversationFiles": [],
+  "commits": [
+    "c6dd8d8 2026-12-04 updated",
+    "b6a41d7 2026-12-04 updated layout of learn  page",
+    "f1e4cc0 2026-12-04 updated layout of conv page",
+    "0cb7088 2026-12-03 updated",
+    "5919f5d 2026-11-19 first commit"
+  ]
+}
