@@ -1,6 +1,6 @@
-# Project architecture — verified 2026-12-03
+# Project architecture — updated 2026-12-08
 
-Latest user override: accepted gesture matches append directly without confirmation. See the final automatic-transcript section; older confirmation requirements are superseded.
+Current live pipeline: v4 provisional word → stable automatic transcript, with source-frame scheduling. See the final 2026-12-08 section; older confirmation/timing contracts below are phase history.
 
 Current status: later user-approved compression and personal conversation are implemented; see the final follow-up section. Earlier Phase 0/1 limitations are historical unless explicitly retained.
 
@@ -183,3 +183,18 @@ Shared UI verification completed: 75/75 Node24 regression tests, Webpack and iso
 ## Realtime transport and mobile rooms — 2026-12-07
 
 Native `api/realtime.js` and the frontend now share slashless Engine.IO transport (`addTrailingSlash:false`); the server also accepts legacy slash paths. Next automatic trailing-slash redirects are disabled because the observed live upgrade returned 308. GET `/api/realtime/health` checks shared backend/adapter readiness without exposing credentials. `lib/game-connection.js` owns bounded connection/room receipts; Home owns a single pending request and foreground reconnect. Free/no-challenge guests start accepted; wagers/challenges still require consent. No sample/schema change. [Exact files, evidence and deployment boundary](docs/REALTIME_FIX_2026-12-07.md).
+
+
+## Account database readiness — 2026-12-07
+
+server.js retains one bootstrap/client/store and calls lib/database-readiness.js after bootstrap. Healthy requests skip probing; stale requests share one client.connect + ping and await a fresh Mongoose connection/driver heartbeat. Shared socket authentication uses the same readiness boundary. No schema change.
+
+
+## Browser and API efficiency — 2026-12-08
+
+Added lib/client-requests.js (in-flight private read sharing / short public cache), lib/browser-storage.js (safe preferences and versioned tab-scoped room resume), components/use-page-title.js and lib/site-metadata.js. Learn lazily loads Community and mounts open-library players; account changes clear private page/worker state. Server adds ranking/sign-page indexes and a database-free guest account check. Root/route metadata, static OG PNG and icon are now present. [Implementation, measurements and rollback](docs/CLIENT_PERFORMANCE_2026-12-08.md).
+
+
+## Provisional live text and fresh dictionary — 2026-12-08
+
+Current recognition profile is personal-image-dtw-v4-live. Earlier endpoint probes (240ms / 8 observations / 100ms quiet / 80ms interval) expose a provisional word; >=2 agreeing checks over >=80ms plus the existing successful ten-frame finish commit it automatically. Resumed movement/tracking loss clears provisional evidence. Conversation uses the new video-loop scheduler and source media timestamps; MediaPipe remains synchronous and matching remains in its bounded worker. Saved schemas/codecs are unchanged. The user explicitly reset six sign documents; accounts remained 3→3. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).

@@ -28,7 +28,7 @@ test('static text emits before the old 1200ms minimum and a held pose emits once
  const engine=createLiveRecognizer(buildDictionary([sign('still',motionFrames({count:150,step:1000/30}))]));
  const results=emissions(engine,motionFrames({count:150,step:1000/30}));
  assert.equal(results.length,1);assert.equal(results[0].candidate?.id,'still');assert.equal(results[0].early,true);
- assert.ok(results[0].at>=450&&results[0].at<800,JSON.stringify(results));
+ assert.ok(results[0].at>=300&&results[0].at<450,JSON.stringify(results));
 });
 
 test('one full motion matches a repeated recording promptly; incomplete trajectory cannot insert early',()=>{
@@ -51,7 +51,7 @@ test('unknowns, competing labels, a missing second hand and shared prefixes do n
 
 test('tracking loss and reset discard evidence; next visible sign remains usable',()=>{
  const dictionary=buildDictionary([sign('still',motionFrames({count:150,step:1000/30}))]),engine=createLiveRecognizer(dictionary);
- const start=motionFrames({count:12,step:1000/30});assert.equal(emissions(engine,start).length,0);
+ const start=motionFrames({count:9,step:1000/30});assert.equal(emissions(engine,start).length,0);
  for(let timeMs=400;timeMs<=800;timeMs+=40)assert.ok(!engine.observe({timeMs,hands:[]}).result);
  engine.reset();assert.equal(emissions(engine,motionFrames({count:40,step:1000/30})).filter(r=>r.candidate).length,1);
  engine.reset();assert.deepEqual(engine.finish(4/3),{state:'ready'});

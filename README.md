@@ -132,3 +132,13 @@ Home, Learn, Conversation, matches and Rules share the same simple dark-green pr
 Socket.IO upgrade-ийн өмнөх slash redirect-ийг зассан. Client/server `addTrailingSlash:false`, Next `skipTrailingSlashRedirect:true` тохиргоонуудыг хамтад нь redeploy хийнэ. `/api/realtime/health` нь shared backend-ийн readiness-г 200/503-аар харуулна. Түр холболт тасрахад persistent reconnect status, нэг pending create/join, foreground resume ажиллана. Өрөөний `123-456` кодыг paste хийхэд бүтэн 6 цифр авна; бооцоо/сорилтгүй хүн шууд ready дарна.
 
 82/82 Node24 regression tests, isolated Vercel production build болон хоёр browser context-ийн desktop/mobile multiplayer шалгалт давсан. Эдгээр нь шинэ public deployment/физик камерын баталгаа биш. [Бодит алдаа, өөрчлөлт, шалгалт](docs/REALTIME_FIX_2026-12-07.md). Redeploy дараах guest-only шалгалт: `node scripts/check-live-realtime.mjs https://your-domain.com --play`.
+
+
+## Browser cache, session ба share preview
+
+Account/private gesture API нь no-store; public leaderboard богино cache-тай. Өрөөний resume мэдээлэл sessionStorage-д 24 цаг хүртэл, хэлний сонголт localStorage-д хадгалагдана. Хуучин өрөөний мэдээлэл автоматаар шилжинэ; account cookie өөрчлөгдөхгүй. Learn-ийн Community хэсгийг нээхэд нь татна. Хуудас/үйлдэлд тохирсон tab title, favicon болон Open Graph/Twitter preview нэмэгдсэн. Custom domain ашиглавал APP_ORIGIN-ийг тохируулж rebuild хийнэ. [Файл, хэмжилт, тест, rollback](docs/CLIENT_PERFORMANCE_2026-12-08.md).
+
+
+## Шууд танилтын шинэ урсгал — 2026-12-08
+
+Conversation нь эхний найдвартай үгийг түр текстээр харуулаад, тогтвортой болох үед өгүүлбэрт автоматаар нэмнэ. Хэрэглэгчээс үг бүрийг батлахгүй; түр үг илгээх текстэд орохгүй. Камерын source frame-тэй тааруулсан loop болон RAF fallback ашиглана. Хэрэглэгчийн хүсэлтээр одоогийн 6 gesture/sign устгагдаж, 3 account хэвээр үлдсэн. Хуудсаа нэг удаа reload хийж шинэ дохионуудаа Learn дээр бичнэ. [Шалгалт, бодит хэмжилт ба хязгаарлалт](docs/LIVE_TRANSLATION_2026-12-08.md).

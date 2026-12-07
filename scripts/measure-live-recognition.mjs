@@ -15,7 +15,7 @@ for(const [name,recorded,demonstrated] of [['static',stationary,stationary],['si
  const sign={_id:name,meaning:name,gloss:name,samples:[encodeSampleV3(recorded,meta)]};
  const started=performance.now(),dictionary=(prior?.buildDictionary||buildDictionary)([sign]),prepareMs=performance.now()-started;
  const session=oldSession?.createLiveSession(),engine=baseline?{observe(frame){const u=session.observe(frame);return {...u,result:u.frames?prior.recognizeSequence(u.frames,dictionary):null};}}:createLiveRecognizer(dictionary);
- const outputs=[];
- for(const frame of demonstrated){const u=engine.observe(frame,4/3);if(u.result)outputs.push({atMs:frame.timeMs,status:u.result.status,id:u.result.candidate?.id,matchingMs:u.result.latencyMs});}
- console.log(JSON.stringify({case:name,templates:dictionary.templates.length,prepareMs,firstResult:outputs[0],candidateAtMs:outputs.find(o=>o.id)?.atMs??null,outputs:outputs.length}));
+ const outputs=[],previews=[];
+ for(const frame of demonstrated){const u=engine.observe(frame,4/3);if(u.preview)previews.push({atMs:frame.timeMs,id:u.preview.candidate?.id});if(u.result)outputs.push({atMs:frame.timeMs,status:u.result.status,id:u.result.candidate?.id,matchingMs:u.result.latencyMs});}
+ console.log(JSON.stringify({case:name,templates:dictionary.templates.length,prepareMs,previewAtMs:previews[0]?.atMs??null,firstResult:outputs[0],candidateAtMs:outputs.find(o=>o.id)?.atMs??null,outputs:outputs.length}));
 }

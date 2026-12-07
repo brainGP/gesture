@@ -7,6 +7,7 @@ import { installSharedConversations } from './lib/shared-conversations.js';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import 'dotenv/config';
 import mongoose from 'mongoose';
+import { createDatabaseReadiness } from './lib/database-readiness.js';
 import { Server } from 'socket.io';
 import { createGmailMailer } from './lib/email-delivery.js';
 import { createCoinWallet } from './lib/coin-wallet.js';
@@ -24,6 +25,7 @@ const ORIGIN=process.env.APP_ORIGIN||(process.env.VERCEL_PROJECT_PRODUCTION_URL?
 const allowedOrigins=new Set([ORIGIN,...(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_URL?[`https://${process.env.VERCEL_URL}`]:[])]);
 const requestIp=req=>String(process.env.VERCEL==='1'?req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown':req.socket?.remoteAddress||'unknown').split(',')[0].trim();
 let sharedStore,sharedGames,bootstrapPromise,realtimePromise,sharedTimer;
+const ensureDatabaseReady=createDatabaseReadiness(mongoose.connection);
 
 const MAX_PLAYERS = 4;
 const MAX_ROOMS = 5000;
@@ -48,6 +50,7 @@ const accountSchema = new mongoose.Schema({
   rating: { type: Number, default: 1000, min: 0 },
   createdAt: { type: Date, default: Date.now }
 }, { versionKey: false });
+accountSchema.index({rating:-1,wins:-1,_id:1},{name:'leaderboard_rank_v1'});
 const Account = mongoose.models.Account || mongoose.model('Account', accountSchema);
 const isSignReviewer = email => reviewerEmails(process.env.MSL_REVIEWER_EMAILS).has(email.toLowerCase());
 const accountDetails = account => ({ id: String(account._id), email: account.email, name: account.displayName, coins: account.coins, wins: account.wins, losses: account.losses, rating: account.rating, signReviewer: isSignReviewer(account.email) });
@@ -68,6 +71,8 @@ const signContributionSchema = new mongoose.Schema({
   reviewNote: { type: String, maxlength: 2000 },
   createdAt: { type: Date, default: Date.now }
 }, { versionKey: false });
+signContributionSchema.index({contributorId:1,status:1,_id:-1},{name:'owner_sign_page_v1'});
+signContributionSchema.index({status:1,_id:-1},{name:'status_sign_page_v1'});
 const SignContribution = mongoose.models.SignContribution || mongoose.model('SignContribution', signContributionSchema);
 const publicSignSamples = samples => Promise.all(samples.map(readStoredSample));
 async function signPage(req,filter,fields){
@@ -150,12 +155,18 @@ export async function handleApi(req, res) {
   if (origin && !allowedOrigins.has(origin)) return json(res, 403, { error: 'Origin rejected.' });
   if (origin) { res.setHeader('access-control-allow-origin', origin); res.setHeader('access-control-allow-credentials', 'true'); res.setHeader('vary', 'Origin'); }
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': origin || ORIGIN, 'access-control-allow-credentials': 'true', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' }); return res.end(); }
+  const path = new URL(req.url, 'http://localhost').pathname;
+  // A guest has no session to resolve; do not wake Atlas just to return 401.
+  if(path==='/api/auth/me'&&req.method==='GET'&&!sessionFrom(req))return json(res,401,{account:null});
   if(req.method==='GET'&&new URL(req.url,'http://localhost').pathname.replace(/\/+$/,'')==='/api/realtime/health'){
     try{if(sharedMode)await ensureRealtime();return json(res,200,{ok:true,database:mongoose.connection.readyState===1?'connected':'offline',realtime:sharedMode?'shared':'standalone'});}
     catch{return json(res,503,{ok:false,error:'Тоглоомын сервер түр бэлэн биш байна. Дахин оролдоно уу.',code:'REALTIME_UNAVAILABLE'});}
   }
-  if(sharedMode){try{await ensureBackend();}catch{return json(res,503,{error:'Backend initialization unavailable. Check deployment environment and MongoDB Atlas.'});}}
-  const path = new URL(req.url, 'http://localhost').pathname;
+  if(sharedMode){try{await ensureBackend();}catch(error){
+    console.error('Account database readiness failed.',{name:error.name,code:error.codeName||error.code||'unavailable'});
+    res.setHeader('retry-after','5');
+    return json(res,503,{error:'Account services are temporarily unavailable. Please try again.',code:'DATABASE_UNAVAILABLE'});
+  }}
   const maxBodyBytes = ['/api/signs/contributions','/api/signs/mine'].includes(path) ? MAX_SIGN_REQUEST_BYTES : 8192;
   if (Number(req.headers['content-length']) > maxBodyBytes) return json(res, 413, { error: 'Request too large.' });
   if (mongoose.connection.readyState !== 1) return json(res, 503, { error: 'Account services are unavailable. Check MongoDB Atlas connection.' });
@@ -172,8 +183,8 @@ export async function handleApi(req, res) {
       return json(res,200,await runMaintenance());
     }
     if (path === '/api/leaderboard' && req.method === 'GET') {
-      const players = await Account.find().sort({ rating: -1, wins: -1 }).limit(20).select('displayName wins losses rating').lean();
-      return json(res, 200, { players: players.map((player, index) => ({ rank: index + 1, name: player.displayName, wins: player.wins, losses: player.losses, rating: player.rating })) });
+      const players = await Account.find().sort({ rating: -1, wins: -1, _id: 1 }).limit(20).select('displayName wins losses rating').lean();
+      return json(res, 200, { players: players.map((player, index) => ({ rank: index + 1, name: player.displayName, wins: player.wins, losses: player.losses, rating: player.rating })) }, {'cache-control':'public, max-age=10, s-maxage=15, stale-while-revalidate=30'});
     }
     if (path === '/api/auth/me' && req.method === 'GET') {
       const token = sessionFrom(req);
@@ -321,6 +332,7 @@ const io = new Server(server, {path:sharedMode?'/api/realtime/socket.io':'/socke
   done(null,true);
 },maxHttpBufferSize:1e5,transports:sharedMode?['websocket']:['polling','websocket']});
 async function authenticate(request){
+  if(sharedMode)await ensureBackend();
   if (mongoose.connection.readyState !== 1) return null;
   const token=sessionFrom(request);
   if(!token)return null;
@@ -600,17 +612,17 @@ if(!sharedMode)setInterval(() => {
 }, 10 * 60 * 1000).unref();
 
 export async function ensureBackend(){
-  if(bootstrapPromise)return bootstrapPromise;
-  bootstrapPromise=(async()=>{
+  if(!bootstrapPromise)bootstrapPromise=(async()=>{
     if(!process.env.MONGODB_URI)throw new Error('MONGODB_URI is required.');
     await mongoose.connect(process.env.MONGODB_URI,{serverSelectionTimeoutMS:5000,maxPoolSize:sharedMode?5:10,minPoolSize:0,maxIdleTimeMS:60000});
-    await Promise.all([CoinPot.init(),Match.init()]);
+    await Promise.all([Account.init(),AccountSession.init(),EmailCode.init(),SignContribution.init(),CoinPot.init(),Match.init()]);
     if(sharedMode){
       sharedStore=createSharedRealtimeStore(mongoose.connection,io);await sharedStore.init();
     }else for(const pot of await CoinPot.find({state:'held',runtime:{$ne:'shared'}}).lean())await settlePot(pot._id);
     walletReady=true;console.log('MongoDB connected; coin wallet ready.');
   })().catch(error=>{bootstrapPromise=null;throw error;});
-  return bootstrapPromise;
+  await bootstrapPromise;
+  await ensureDatabaseReady();
 }
 export async function ensureRealtime(){
   await ensureBackend();if(!sharedMode)return;

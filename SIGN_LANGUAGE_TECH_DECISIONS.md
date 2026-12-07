@@ -139,3 +139,18 @@ Shared UI verification completed: 75/75 Node24 regression tests, Webpack and iso
 ## Decision: match Engine.IO URL normalization to Vercel routing — 2026-12-07
 
 A real upgrade returned Next's 308 removal-of-slash redirect; an old slashless probe then failed at the server. Set addTrailingSlash=false on both ends and skipTrailingSlashRedirect=true in Next. Keep compatibility with slash clients. No alternate host/Redis/WebSocket library was introduced: current Vercel supports native Node Socket.IO with Fluid Compute and Mongo already coordinates rooms. Do not automatically replay a create after a disconnect because the server may have committed it. The new readiness endpoint returns only safe status; existing Origin validation is retained. See [evidence/limits](docs/REALTIME_FIX_2026-12-07.md) and [official Vercel guidance](https://vercel.com/docs/functions/websockets).
+
+
+## Account database readiness — 2026-12-07
+
+Keep the cached bootstrap and driver pool, but independently await readiness when Mongoose reports stale/disconnected. Listen to public serverHeartbeatSucceeded as well as connected: a stale getter does not necessarily emit a new connected event. Do not patch private heartbeat fields or repeatedly call mongoose.connect, which can replace a stale client. Failure remains 503 with safe name/code logs and Retry-After; no credentials are logged.
+
+
+## Browser and API efficiency — 2026-12-08
+
+Prefer bounded public caching and private revalidation over storing account/sign responses in persistent browser caches. Use sessionStorage for room-resume scope, preserving legacy values until a successful migration write. Add only indexes matched to actual equality/sort pagination queries, retaining current unique/TTL indexes and avoiding index drops. Generate share metadata/images with Next conventions; dynamic tab titles contain only generic activity. Existing MediaPipe/CDN loading stays lazy and camera-initiated. [Implementation, measurements and rollback](docs/CLIENT_PERFORMANCE_2026-12-08.md).
+
+
+## Provisional live text and fresh dictionary — 2026-12-08
+
+Prefer speech-like provisional display plus automatic stable insertion over guessing partial trajectories or weakening distance/margin rejection. Reduce only measured endpoint/evidence waiting, keep the successful ten-frame finish requirement, and clear pending evidence when movement resumes. Source-frame scheduling avoids conflating UI scheduling delays with gesture time; detection remains on the main thread, so no detector-worker/FPS claim is made. The measured completed-match CPU run has normal variation and a worse 50-label p95, recorded without claiming a universal CPU gain. The destructive sign reset was explicitly requested and affects data separately from code rollback. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).

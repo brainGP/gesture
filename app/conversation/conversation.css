@@ -1,4 +1,5 @@
 .conversation-shell{--conversation-muted:#a4b5a7;background:#0c120e;padding:0 max(24px,calc((100vw - 1120px)/2)) 28px;overflow-wrap:anywhere}
+.conversation-draft{margin:0 0 8px;color:#b8d49f;font-size:24px;line-height:1.4;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:6px;overflow-wrap:anywhere}
 .conversation-topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:76px;border-bottom:1px solid #ffffff12;color:var(--conversation-muted);font-size:13px}
 .conversation-topbar>span{font-weight:600;color:#e4eee5}.conversation-back{display:inline-flex;align-items:center;gap:8px}.conversation-home{font-size:12px}
 .conversation-intro{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:32px 0 24px}.conversation-intro h1{margin:0 0 9px;font:700 clamp(26px,3vw,36px)/1.25 var(--font-sans);letter-spacing:-.6px}.conversation-intro p{margin:0;max-width:620px;color:var(--conversation-muted);font-size:14px;line-height:1.6}

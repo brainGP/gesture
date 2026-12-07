@@ -32,6 +32,7 @@ try{
  await page.route('**/api/auth/logout',r=>{signedIn=false;return r.fulfill({json:{ok:true}});});
  await page.routeWebSocket('**/socket.io**',route=>{
   const u=new URL(route.url()),upstream=new WebSocket(`ws://127.0.0.1:18194${u.pathname.replace('/api/realtime/socket.io','/socket.io')}${u.search}`,{headers:{origin:url}}),queue=[];
+  upstream.on('error',()=>route.close()); // A deliberate client reconnect may close an unfinished bridge handshake.
   route.onMessage(m=>upstream.readyState===WebSocket.OPEN?upstream.send(m):queue.push(m));upstream.addEventListener('open',()=>queue.splice(0).forEach(m=>upstream.send(m)));upstream.addEventListener('message',e=>route.send(e.data));upstream.addEventListener('close',()=>route.close());route.onClose(()=>upstream.close());
  });
  await page.route(/\/_next\/static\/(?:immutable\/)?chunks\/.*\.js(?:\?.*)?$/,async route=>{

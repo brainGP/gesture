@@ -25,6 +25,8 @@ Frontend, REST API, Socket.IO нь нэг HTTPS домэйн дээр ажилл
 
 ## Deploy дараах шалгалт
 
+Account API түр `503` өгч байвал [database readiness засварын тайлбар](../docs/DATABASE_READINESS_FIX_2026-12-07.md)-ыг үзнэ. Шинэ `lib/database-readiness.js`-ийг `server.js`-тэй хамт deploy хийнэ; энэ засварт env өөрчлөх шаардлагагүй. Хэсэг idle байлгасны дараа login/account хүсэлтийг давтан шалгана.
+
 - `/`, `/learn`, `/conversation` нээгдэх; Gmail OTP ирж нэвтрэх.
 - Утаснаас HTTPS хаягаар камер зөвшөөрч шинэ gesture хадгалах, conversation дээр таних.
 - Хоёр өөр төхөөрөмжөөр өрөө үүсгэж нэгдэх, тоглох, conversation текст солилцох.

@@ -3,6 +3,9 @@ import {CameraStage,CameraCountdown} from '@/components/studio/camera-stage';
 import {PageHeader} from '@/components/studio/page-header';
 import {serverUrl,socketOptions} from '@/lib/client-server';
 import {requestGameRoom} from '@/lib/game-connection';
+import {readAccount,readLeaderboard,announceAccountChange,subscribeAccountChange} from '@/lib/client-requests';
+import {readPreference,writePreference,readRoomSession,saveRoomSession,clearRoomSession} from '@/lib/browser-storage';
+import {usePageTitle} from '@/components/use-page-title';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
@@ -91,18 +94,25 @@ export default function Home() {
 
   roomRef.current = room;
   const t = (mn, en) => language === 'mn' ? mn : en;
+  usePageTitle(room ? `${gameTitle(room.game)} · ${finished ? t('Дууслаа','Finished') : room.status === 'playing' ? t('Тоглож байна','Playing') : t('Өрөө','Room')}` : t('Гарын тоглоом','Hand games'));
+  useEffect(() => subscribeAccountChange(() => {
+    leaveRoom(); setCoinBet(0);
+    socketRef.current?.disconnect().connect();
+    setAccount(null);
+    readAccount().then(data => setAccount(data.account)).catch(() => {});
+  }), []);
 
   const notify = useCallback(text => {
     setMessage(text); window.clearTimeout(notify.timer); notify.timer = window.setTimeout(() => setMessage(''), 3200);
   }, []);
 
   useEffect(() => {
-    const savedLanguage = window.localStorage.getItem('handplay-language');
+    const savedLanguage = readPreference('handplay-language');
     if (savedLanguage === 'en' || savedLanguage === 'mn') setLanguage(savedLanguage);
   }, []);
   useEffect(() => {
     document.documentElement.lang = language;
-    window.localStorage.setItem('handplay-language', language);
+    writePreference('handplay-language', language);
   }, [language]);
 
   useEffect(() => {
@@ -114,12 +124,9 @@ export default function Home() {
     const socket = io(serverUrl, {...socketOptions(),autoConnect:true});
     socketRef.current = socket;
     const apiUrl = serverUrl;
-    fetch(`${apiUrl}/api/auth/me`, { credentials: 'include' }).then(response => response.ok ? response.json() : null).then(data => { if (data?.account) setAccount(data.account); }).catch(() => {});
-    fetch(`${apiUrl}/api/leaderboard`).then(response => response.ok ? response.json() : null).then(data => { if (data?.players) setLeaderboard(data.players); }).catch(() => {});
-    const saved = window.localStorage.getItem('hand-games-session');
-    if (saved) {
-      try { sessionRef.current = JSON.parse(saved); } catch { window.localStorage.removeItem('hand-games-session'); }
-    }
+    readAccount().then(data => { setAccount(data?.account || null); }).catch(() => {});
+    readLeaderboard().then(data => { if (data?.players) setLeaderboard(data.players); }).catch(() => {});
+    sessionRef.current = readRoomSession();
     let shared=false,connectedOnce=false,disposed=false,checkingHealth=false;
     const healthController=new AbortController();
     const resumeConnection=()=>{
@@ -130,7 +137,7 @@ export default function Home() {
     window.addEventListener('online',resumeConnection);window.addEventListener('pageshow',resumeConnection);document.addEventListener('visibilitychange',resumeConnection);
     const heartbeat=window.setInterval(()=>{if(shared&&socket.connected&&sessionRef.current?.code)socket.emit('room:heartbeat');},10000);
     socket.on('connect', () => {
-      if(connectedOnce)fetch(`${apiUrl}/api/auth/me`,{credentials:'include'}).then(r=>r.ok?r.json():null).then(data=>{if(data?.account)setAccount(data.account);}).catch(()=>{});
+      if(connectedOnce)readAccount().then(data=>{setAccount(data?.account||null);}).catch(()=>{});
       connectedOnce=true;
       setSocketConnected(true);
       setConnectionError('');
@@ -143,19 +150,19 @@ export default function Home() {
     socket.on('room:joined', ({ code, playerKey,shared:isShared }) => {
       shared=isShared===true;
       const next = { ...(sessionRef.current || {}), code, playerKey };
-      sessionRef.current = next; window.localStorage.setItem('hand-games-session', JSON.stringify(next));
+      sessionRef.current = next; saveRoomSession(next);
       setLoading(false);
     });
     socket.on('room:update', data => { if(Array.isArray(data.roundResults))setRoundResults(data.roundResults);setRoom(data); setGame(data.game); if (data.result) setFinished(data.result); if (['settling', 'finished'].includes(data.status)) stopCamera(); });
     socket.on('app:error', ({ message: text }) => { if(!roomRequestRef.current)notify(text); setLoading(false); });
     socket.on('round:result', result => { setRoundResults(results => results.some(entry=>entry.round===result.round)?results:[...results, result]); setRoundMessage(result.outcome); });
     socket.on('round:timeout', () => { setRoundMessage('20 секунд дууслаа — сонголтоо дахин хийнэ үү.'); });
-    socket.on('match:started', ({ round = 1 } = {}) => { setFinished(null); if (round === 1) setRoundResults([]); setRoundMessage('Сонголтоо хий!'); fetch(`${apiUrl}/api/auth/me`, { credentials: 'include' }).then(res => res.ok ? res.json() : null).then(data => { if (data?.account) setAccount(data.account); }).catch(() => {}); });
+    socket.on('match:started', ({ round = 1 } = {}) => { setFinished(null); if (round === 1) setRoundResults([]); setRoundMessage('Сонголтоо хий!'); readAccount().then(data => { setAccount(data?.account || null); }).catch(() => {}); });
     socket.on('match:finished', result => {
       setFinished(result); setRoundMessage('Тоглолт өндөрлөлөө.'); stopCamera();
       const apiUrl = serverUrl;
-      fetch(`${apiUrl}/api/auth/me`, { credentials: 'include' }).then(response => response.ok ? response.json() : null).then(data => { if (data?.account) setAccount(data.account); }).catch(() => {});
-      fetch(`${apiUrl}/api/leaderboard`).then(response => response.ok ? response.json() : null).then(data => { if (data?.players) setLeaderboard(data.players); }).catch(() => {});
+      readAccount().then(data => { setAccount(data?.account || null); }).catch(() => {});
+      readLeaderboard(true).then(data => { if (data?.players) setLeaderboard(data.players); }).catch(() => {});
     });
     socket.on('connect_error', async() => {
       setSocketConnected(false);setConnectionError('Тоглоомын сервертэй холбогдож чадсангүй. Дахин оролдоно уу.');
@@ -188,9 +195,9 @@ export default function Home() {
       const response = await fetch(`${apiUrl}/api/auth/verify-code`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: authEmail, code: authCode }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not verify the code.');
+      announceAccountChange();
       setAccount(result.account); setPlayerName(result.account.name); setJoinName(result.account.name); setAuthOpen(false); setAuthSent(false); setAuthCode('');
-      socketRef.current?.disconnect().connect();
-      fetch(`${apiUrl}/api/leaderboard`).then(res => res.ok ? res.json() : null).then(data => { if (data?.players) setLeaderboard(data.players); }).catch(() => {});
+      readLeaderboard().then(data => { if (data?.players) setLeaderboard(data.players); }).catch(() => {});
     } catch (error) { setAuthMessage(error.message); }
     finally { setAuthBusy(false); }
   }
@@ -200,7 +207,7 @@ export default function Home() {
     try {
       const response = await fetch(`${apiUrl}/api/auth/logout`, { method: 'POST', credentials: 'include' });
       if (!response.ok) throw new Error(t('Гарах хүсэлт амжилтгүй. Дахин оролдоно уу.', 'Could not sign out. Please try again.'));
-      setAccount(null); setCoinBet(0); socketRef.current?.disconnect().connect();
+      announceAccountChange(); setAccount(null); setCoinBet(0);
     } catch (error) { notify(error.message || t('Сервертэй холбогдож чадсангүй.', 'Could not reach the account server.')); }
   }
 
@@ -216,7 +223,7 @@ export default function Home() {
     if(roomRequestRef.current)return;
     const name = playerName.trim() || account?.name || '';
     if (!name) return notify('Нэрээ оруулна уу.');
-    sessionRef.current = { name }; window.localStorage.setItem('hand-games-session', JSON.stringify({ name }));
+    sessionRef.current = { name }; saveRoomSession({name});
     void sendRoomRequest('room:create', { name, game, stake: playBot ? '' : stake, bestOf, bot: playBot, coinBet: playBot || !account ? 0 : coinBet });
   }
 
@@ -226,7 +233,7 @@ export default function Home() {
     const code = joinCode.replace(/\D/g, '');
     if (!name) return notify('Нэрээ оруулна уу.');
     if (code?.length !== 6) return notify('6 оронтой өрөөний код оруулна уу.');
-    sessionRef.current = { name }; window.localStorage.setItem('hand-games-session', JSON.stringify({ name }));
+    sessionRef.current = { name }; saveRoomSession({name});
     void sendRoomRequest('room:join', { name, code });
   }
 
@@ -235,7 +242,7 @@ export default function Home() {
     const name = playerName.trim() || account?.name || sessionRef.current?.name || '';
     if (!name || !socketRef.current?.connected) return notify(t('Сервертэй холбогдоод дахин оролдоно уу.', 'Reconnect to the game server and try again.'));
     socketRef.current.emit('room:leave');
-    sessionRef.current = { name }; window.localStorage.setItem('hand-games-session', JSON.stringify({ name }));
+    sessionRef.current = { name }; saveRoomSession({name});
     stopCamera(); setRoom(null); setFinished(null); setRoundResults([]); setRoundMessage(''); setLoading(true);
     void sendRoomRequest('room:create', { name, game: room.game, stake: room.stake || '', bestOf: room.bestOf, bot: room.bot, coinBet: room.coinBet || 0 });
   }
@@ -246,7 +253,7 @@ export default function Home() {
     roomRequestRef.current?.abort();roomRequestRef.current=null;setLoading(false);
     stopCamera();
     socketRef.current?.emit('room:leave'); setRoom(null); setFinished(null); setRoundResults([]); setRoundMessage('');
-    sessionRef.current = null; window.localStorage.removeItem('hand-games-session');
+    sessionRef.current = null; clearRoomSession();
   }
 
   function primaryAction() {
@@ -303,7 +310,7 @@ export default function Home() {
       if (attempt !== cameraAttemptRef.current) return;
       setCameraOn(true);
       const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
-      const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.2/wasm');
+      const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm');
       const options = { baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task', delegate: 'GPU' }, runningMode: 'VIDEO', numHands: 1, minHandDetectionConfidence: 0.62, minHandPresenceConfidence: 0.62, minTrackingConfidence: 0.62 };
       let model;
       try { model = await HandLandmarker.createFromOptions(vision, options); }

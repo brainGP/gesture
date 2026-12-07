@@ -1,7 +1,9 @@
 'use client';
 import {CameraStage} from '@/components/studio/camera-stage';
 import {PageHeader} from '@/components/studio/page-header';
-import {serverUrl,fetchSignPages} from '@/lib/client-server';
+import {fetchSignPages} from '@/lib/client-server';
+import {readAccount,subscribeAccountChange} from '@/lib/client-requests';
+import {usePageTitle} from '@/components/use-page-title';
 import { useCallback, useEffect, useRef, useState, useReducer } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Camera, Check, Hand, MessageSquare, Pause, Play, RotateCcw, Send, Trash2, Undo2 } from 'lucide-react';
@@ -10,7 +12,6 @@ import { emptyTranscript,transcriptReducer } from '@/lib/signs/transcript';
 import { useConversationCamera } from '@/components/use-conversation-camera';
 import { useConversationRoom } from '@/components/use-conversation-room';
 
-const apiUrl=serverUrl;
 const guidance={ready:'Хадгалсан дохиогоо хийгээрэй.',capturing:'Дохиог уншиж байна…',release:'Дараагийн дохиогоо хийгээрэй.',interrupted:'Гар харагдахаа больсон тул энэ оролдлогыг цуцаллаа. Дахин хийнэ үү.','no-hands':'Нэг эсвэл хоёр гараа камерт харуулна уу.',completed:'Хадгалсан дохионуудтай харьцууллаа.'};
 
 export default function ConversationClient(){
@@ -20,14 +21,16 @@ export default function ConversationClient(){
   const recognizer=useRef(null),eventNumber=useRef(0),lastMatch=useRef(null),mounted=useRef(true),refreshVersion=useRef(0);
   const [loading,setLoading]=useState(true),[error,setError]=useState(''),[account,setAccount]=useState(null),[profile,setProfile]=useState(null);
   const [feedback,setFeedback]=useState(guidance.ready),[result,setResult]=useState(null),[language,setLanguage]=useState('mn');
+  const [draft,setDraft]=useState(null);
   const [transcript,dispatchTranscript]=useReducer(transcriptReducer,undefined,emptyTranscript);
   const sentence=transcript.text,words=transcript.segments;
   const [history,setHistory]=useState([]),[reply,setReply]=useState('');
-  const onStop=useCallback(()=>{recognizer.current?.reset();lastMatch.current=null;setResult(null);setFeedback(guidance.ready);},[]);
+  const onStop=useCallback(()=>{recognizer.current?.reset();lastMatch.current=null;setResult(null);setDraft(null);setFeedback(guidance.ready);},[]);
   const resultHandler=useRef(null);
   resultHandler.current=update=>{
     if(!mounted.current)return;
     if(update.state==='error'){camera.stop();setError(update.message);return;}
+    if(update.previewChecked||update.result)setDraft(update.preview?.candidate||null);
     const match=update.result;
     if(match){
       lastMatch.current=match;setResult({...match,roundTripMs:update.roundTripMs});
@@ -42,18 +45,16 @@ export default function ConversationClient(){
   };
   const onFrame=useCallback((frame,aspect)=>recognizer.current?.observe(frame,aspect),[]);
   const camera=useConversationCamera(onFrame,onStop);
+  usePageTitle(camera.state==='on'?'Дохио → текст · Шууд':'Дохио → текст');
 
   const clearPrivate=useCallback(()=>{
-    remote.leave();setPresenting(false);setShownText('');setRoomCode('');identity.current=null;recognizer.current?.close();recognizer.current=null;setAccount(null);setProfile(null);setResult(null);dispatchTranscript({type:'reset'});setReply('');setHistory([]);
+    remote.leave();setPresenting(false);setShownText('');setRoomCode('');identity.current=null;recognizer.current?.close();recognizer.current=null;setAccount(null);setProfile(null);setResult(null);setDraft(null);dispatchTranscript({type:'reset'});setReply('');setHistory([]);
   },[remote.leave]);
   const refresh=useCallback(async()=>{
     const version=++refreshVersion.current;
     camera.stop();recognizer.current?.close();recognizer.current=null;setProfile(null);setLoading(true);setError('');
     try{
-      const auth=await fetch(`${apiUrl}/api/auth/me`,{credentials:'include',cache:'no-store'});
-      const authData=await auth.json();
-      if(auth.status===401){if(mounted.current&&version===refreshVersion.current)clearPrivate();return;}
-      if(!auth.ok)throw new Error(authData.error||'Бүртгэлээ шалгаж чадсангүй. Дахин оролдоно уу.');
+      const authData=await readAccount();
       if(!mounted.current||version!==refreshVersion.current)return;
       if(!authData.account){clearPrivate();return;}
       if(identity.current&&identity.current!==authData.account.id)clearPrivate();
@@ -68,19 +69,24 @@ export default function ConversationClient(){
   },[camera.stop,clearPrivate]);
   useEffect(()=>{
     mounted.current=true;refresh();
+    let verifying=false;
     const verify=async()=>{
-      if(document.hidden)return;
+      if(document.hidden||verifying)return;
+      verifying=true;
+      const version=refreshVersion.current;
       try{
-        const response=await fetch(`${apiUrl}/api/auth/me`,{credentials:'include',cache:'no-store'});
-        const data=await response.json();
-        if(!mounted.current)return;
+        const data=await readAccount();
+        if(!mounted.current||version!==refreshVersion.current)return;
         // A hidden page already stopped its camera. Never retain another account's templates.
-        if(!response.ok||!data.account||data.account.id!==identity.current){camera.stop();clearPrivate();refresh();}
-      }catch{camera.stop();clearPrivate();setError('Холболт тасарлаа. Дохиогоо дахин ачаална уу.');}
+        if(!data.account){camera.stop();clearPrivate();}
+        else if(data.account.id!==identity.current){camera.stop();clearPrivate();refresh();}
+      }catch{if(mounted.current&&version===refreshVersion.current){camera.stop();clearPrivate();setError('Холболт тасарлаа. Дохиогоо дахин ачаална уу.');}}
+      finally{verifying=false;}
     };
+    const unsubscribe=subscribeAccountChange(()=>{refreshVersion.current++;camera.stop();clearPrivate();refresh();});
     document.addEventListener('visibilitychange',verify);
     window.addEventListener('focus',verify);
-    return ()=>{mounted.current=false;refreshVersion.current++;document.removeEventListener('visibilitychange',verify);window.removeEventListener('focus',verify);recognizer.current?.close();recognizer.current=null;};
+    return ()=>{mounted.current=false;refreshVersion.current++;unsubscribe();document.removeEventListener('visibilitychange',verify);window.removeEventListener('focus',verify);recognizer.current?.close();recognizer.current=null;};
     // Account changes are handled by visibility revalidation, without restarting refresh on setAccount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[refresh]);
@@ -119,9 +125,10 @@ export default function ConversationClient(){
           <div className="conversation-panel-heading"><h2>Таны өгүүлбэр</h2><span>Шууд текст</span></div>
           <label htmlFor="conversation-sentence" className="sr-only">Таны өгүүлбэр · засаж болно</label>
           <textarea id="conversation-sentence" value={sentence} maxLength={2000} onChange={event=>dispatchTranscript({type:'edit',text:event.target.value})} placeholder="Таны хэлэх үгс энд гарна…" rows={3}/>
+          {draft&&<p className="conversation-draft" role="status" aria-label="Түр танигдсан үг">{language==='mn'?draft.meaning:draft.gloss||draft.meaning}<span aria-hidden="true">…</span></p>}
           <p className="sr-only" aria-live="polite" aria-label="Шууд танигдсан текст">{sentence}</p>
           <p className="conversation-edit-hint">Үгс автоматаар нэмэгдэнэ. Хүсвэл энд дарж засаж болно.</p>
-          <div className="conversation-actions"><button type="button" className="conversation-text-button" disabled={!words.length} onClick={undo}><Undo2 size={16}/> Буцаах</button><button type="button" className="conversation-text-button" disabled={!history.length&&!sentence&&!reply&&!result} onClick={()=>{setHistory([]);dispatchTranscript({type:'reset'});setReply('');setShownText('');setResult(null);lastMatch.current=null;}}><Trash2 size={16}/> Яриаг цэвэрлэх</button><button type="button" className="button button-primary" disabled={!sentence.trim()} onClick={()=>{setShownText(sentence);setPresenting(true);}}>Хүнд харуулах <ArrowRight size={16}/></button></div>
+          <div className="conversation-actions"><button type="button" className="conversation-text-button" disabled={!words.length} onClick={undo}><Undo2 size={16}/> Буцаах</button><button type="button" className="conversation-text-button" disabled={!history.length&&!sentence&&!reply&&!result} onClick={()=>{recognizer.current?.reset();setDraft(null);setHistory([]);dispatchTranscript({type:'reset'});setReply('');setShownText('');setResult(null);lastMatch.current=null;}}><Trash2 size={16}/> Яриаг цэвэрлэх</button><button type="button" className="button button-primary" disabled={!sentence.trim()} onClick={()=>{setShownText(sentence);setPresenting(true);}}>Хүнд харуулах <ArrowRight size={16}/></button></div>
         </section>
       </div>
       <details className="conversation-extras"><summary>Бичгээр болон онлайнаар ярилцах</summary><div className="conversation-extra-body">

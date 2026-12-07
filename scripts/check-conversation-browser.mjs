@@ -59,12 +59,22 @@ try{
  await page.getByRole('heading',{name:'Эхлээд бүртгэлдээ нэвтэрнэ үү'}).waitFor();assert.equal(await page.getByRole('button',{name:'Камер асаах',exact:true}).count(),0);
  signedIn=true;await page.getByRole('button',{name:'Дохиогоо шинэчлэх'}).click();
  await page.getByRole('button',{name:'Камер асаах',exact:true}).click();await page.getByRole('alert').filter({hasText:'Камерын зөвшөөрөл'}).waitFor();assert.ok(patched);
- await page.evaluate(()=>window.__cameraMode='allowed');await page.getByRole('button',{name:'Камер асаах',exact:true}).click();
+ await page.evaluate(()=>{
+  window.__cameraMode='allowed';
+  const observer=new MutationObserver(()=>{
+   const draft=document.querySelector('.conversation-draft');
+   if(draft&&!window.__firstPreviewAt){window.__firstPreviewAt=performance.now();window.__firstPreviewText=draft.textContent;window.__textAtPreview=document.querySelector('#conversation-sentence').value;}
+  });
+  observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+ });await page.getByRole('button',{name:'Камер асаах',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('#conversation-sentence')?.value==='Сайн уу');
  const firstWordMs=await page.evaluate(()=>performance.now()-window.__firstDetectAt);
+ const preview=await page.evaluate(()=>({at:window.__firstPreviewAt-window.__firstDetectAt,text:window.__firstPreviewText,committed:window.__textAtPreview}));
+ assert.match(preview.text,/Сайн уу/);assert.equal(preview.committed,'');assert.ok(preview.at<firstWordMs);
+ assert.equal(await page.locator('.conversation-draft').count(),0,'Stable output removes the provisional text.');
  assert.ok(firstWordMs<1200,`Synthetic static first-word latency ${firstWordMs}ms`);
  assert.match(await page.locator('.sign-diagnostics').textContent(),/Танилт тусдаа worker/);
- console.log(`Synthetic browser camera-start-to-word: ${firstWordMs.toFixed(1)}ms (worker active; not physical-camera latency).`);
+ console.log(`Synthetic browser camera-start-to-preview: ${preview.at.toFixed(1)}ms; camera-start-to-word: ${firstWordMs.toFixed(1)}ms (worker active; not physical-camera latency).`);
  await page.waitForTimeout(1800);
  assert.equal(await page.locator('#conversation-sentence').inputValue(),'Сайн уу');assert.equal(await page.getByRole('button',{name:'Үгийг нэмэх'}).count(),0);
  await page.screenshot({path:'/tmp/hand-games-conversation-desktop.png',fullPage:true});

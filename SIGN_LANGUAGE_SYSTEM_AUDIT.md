@@ -141,3 +141,18 @@ Shared UI verification completed: 75/75 Node24 regression tests, Webpack and iso
 ## Vercel realtime follow-up — 2026-12-07
 
 Live game upgrades reproduced 308 redirect, then 500 for the old server's unsupported slashless path. The local fix aligns both Engine.IO endpoints and removes the Next redirect. Learn detection is browser-local and did not establish game-server readiness. Formatted room-code paste truncation and unnecessary free-room acceptance were also fixed. 82/82 Node24 tests, isolated Vercel production build and independent desktop/mobile browser contexts passed; physical camera and updated public deployment remain separate verification. One live account probe returned 503 and a later probe 401: provider availability was not claimed fixed. [Evidence](docs/REALTIME_FIX_2026-12-07.md).
+
+
+## Account database readiness — 2026-12-07
+
+Reproduced false account 503 while the same MongoClient successfully answered ping: Mongoose 8.24.8 reports disconnected after a stale heartbeat in a frozen instance, while ensureBackend previously reused a fulfilled bootstrap promise. Local recovery is fixed; the public deployment still needs the user to deploy this change. Actual Atlas outage/authentication/network failures remain possible and are not diagnosed without provider logs.
+
+
+## Browser and API efficiency — 2026-12-08
+
+Removed unconditional closed-Community fetches and hidden landmark decoding. Fixture startup requests 3→2; hidden canvases 2→0. Three real temporary-Mongo query plans used compound indexes with 20 documents examined for 20 results. Private sign/auth responses remain no-store; no offline dictionary was introduced. Production Atlas timings, field loading metrics and social-platform cache refresh remain unverified. [Implementation, measurements and rollback](docs/CLIENT_PERFORMANCE_2026-12-08.md).
+
+
+## Provisional live text and fresh dictionary — 2026-12-08
+
+Addressed invisible first predictions, avoidable endpoint waiting and callback-time camera cadence. Full 105/105 tests, final production/browser checks passed. Synthetic sensor timeline: static 500→366.7ms committed (266.7ms provisional); one-second motion 1320→1200ms committed (1120ms provisional). No universal matching CPU speedup or real phone accuracy improvement is established. Existing general-language/occlusion/handedness/unknown limitations remain. Explicit Atlas reset removed six private sign documents and preserved all three users; fresh held-out validation data is now needed. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).

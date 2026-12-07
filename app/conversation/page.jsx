@@ -1,5 +1,6 @@
 import '../learn/learn.css';
 import './conversation.css';
 import ConversationClient from './conversation-client';
-export const metadata={title:'Дохио → текст — Handplay',description:'Turn your own saved hand gestures into Mongolian and English text.'};
+import {pageMetadata} from '@/lib/site-metadata';
+export const metadata={...pageMetadata('Дохио → текст','Өөрийн хадгалсан гарын дохиог Монгол болон Англи текстэд хөрвүүлж ярилцаарай.','/conversation'),robots:{index:false,follow:true}};
 export default function ConversationPage(){return <ConversationClient/>;}

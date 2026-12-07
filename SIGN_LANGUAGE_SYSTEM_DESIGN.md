@@ -156,3 +156,18 @@ Shared UI verification completed: 75/75 Node24 regression tests, Webpack and iso
 ## Realtime transport design correction — 2026-12-07
 
 Preserve native Node WebSockets plus the existing Mongo shared store. Canonical client paths omit a trailing slash, and the server supports old slash clients; edge routing must never redirect an upgrade. Room creation waits for a connection and has a bounded response wait, with no automatic mutation replay after disconnect. Mobile visibility/pageshow/online events restore the saved room seat; formatted invite-code paste normalizes before maxLength. Camera/recognition remains independent and unchanged. [Transport details](docs/REALTIME_FIX_2026-12-07.md).
+
+
+## Account database readiness — 2026-12-07
+
+Database readiness is separate from one-time application initialization. Reuse the existing MongoClient and adapter; wait for fresh readiness and verify ping on stale instances. Share recovery among concurrent callers, bound the wait, remove listeners, and allow retry after failure. Do not recreate stores, refund pots, or rewrite Mongoose private state during recovery.
+
+
+## Browser and API efficiency — 2026-12-08
+
+Browser policy: HttpOnly account cookie; in-flight-only account sharing; short public leaderboard cache; versioned room token in sessionStorage (24h bound, explicit legacy migration); harmless language preference in localStorage. Cross-tab revision events carry no private identity. Private sample persistence stays in existing Mongo storage, inference stays browser-local. Titles/share metadata never include transcript, tokens or sign labels. [Implementation, measurements and rollback](docs/CLIENT_PERFORMANCE_2026-12-08.md).
+
+
+## Provisional live text and fresh dictionary — 2026-12-08
+
+Add a separate transient provisional-word channel before stable transcript insertion. Only endpoint/ambiguity-qualified matches can enter it; movement, tracking loss and lifecycle resets invalidate it. Send/presentation/undo operate on committed text. Use video presentation timestamps for camera sequence timing, native requestVideoFrameCallback with cancellation and RAF fallback, retaining the existing synchronous detector and bounded matcher worker. Same-label DTW incumbents provide an exact pruning bound; competing-label comparisons retain their margins. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).

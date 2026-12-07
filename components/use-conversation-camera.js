@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { associateHands } from '@/lib/signs/features';
 import { drawHands } from '@/lib/signs/drawing';
 import { createCaptureMetrics } from '@/lib/signs/performance';
+import { startVideoFrameLoop } from '@/lib/signs/video-loop';
 
 export function useConversationCamera(onFrame,onStop) {
   const videoRef=useRef(null),canvasRef=useRef(null),active=useRef(null),generation=useRef(0),busy=useRef(false);
@@ -11,7 +12,7 @@ export function useConversationCamera(onFrame,onStop) {
   const stop=useCallback(()=>{
     generation.current++;busy.current=false;
     const session=active.current;active.current=null;
-    if(session){cancelAnimationFrame(session.raf);clearInterval(session.timer);session.model?.close();session.stream?.getTracks().forEach(t=>t.stop());}
+    if(session){session.cancelLoop?.();clearInterval(session.timer);session.model?.close();session.stream?.getTracks().forEach(t=>t.stop());}
     if(videoRef.current)videoRef.current.srcObject=null;
     drawHands(canvasRef.current,[]);setState('off');callbacks.current.onStop?.();
   },[]);
@@ -44,26 +45,28 @@ export function useConversationCamera(onFrame,onStop) {
       catch{model=await HandLandmarker.createFromOptions(vision,{...options,baseOptions:{...options.baseOptions,delegate:'CPU'}});}
       if(attempt!==generation.current){model.close();return;}
       session.model=model;session.metrics=createCaptureMetrics();busy.current=false;setState('on');
-      session.timer=setInterval(()=>setMetrics(session.metrics.summary(performance.memory)),1000);
+      session.timer=setInterval(()=>{session.metrics.videoQuality(video.getVideoPlaybackQuality?.());setMetrics(session.metrics.summary(performance.memory));},1000);
       let lastTime=-1,lastAt=-Infinity;
-      const detect=()=>{
-        if(attempt!==generation.current)return;
+      const detect=(_timestamp,metadata)=>{
+        if(attempt!==generation.current)return false;
         const now=performance.now();
-        if(video.readyState>=2&&video.currentTime!==lastTime&&now-lastAt>=32){
-          lastTime=video.currentTime;lastAt=now;
+        const mediaTime=metadata?.mediaTime??video.currentTime;
+        // Use source-frame time for cadence, so a late UI callback does not
+        // unnecessarily discard the next fresh 30Hz camera frame.
+        if(video.readyState>=2&&mediaTime!==lastTime&&mediaTime*1000-lastAt>=32){
+          lastTime=mediaTime;lastAt=mediaTime*1000;
           try{
             const result=model.detectForVideo(video,now);
             session.metrics.record('detection',performance.now()-now);
             const started=performance.now();
             const hands=associateHands((result.landmarks||[]).slice(0,2).map((points,index)=>({handedness:result.handedness?.[index]?.[0]?.categoryName||'Unknown',handednessScore:result.handedness?.[index]?.[0]?.score??null,points:points.map(p=>[p.x,p.y,p.z]),worldPoints:result.worldLandmarks?.[index]?.map(p=>[p.x,p.y,p.z])||null})));
             drawHands(canvasRef.current,hands);
-            callbacks.current.onFrame?.({timeMs:now,hands},ratio);
+            callbacks.current.onFrame?.({timeMs:mediaTime*1000,hands},ratio);
             session.metrics.record('processing',performance.now()-started);
-          }catch{stop();setError('Гарын хөдөлгөөн уншигдсангүй. Камераа дахин асаана уу.');return;}
+          }catch{stop();setError('Гарын хөдөлгөөн уншигдсангүй. Камераа дахин асаана уу.');return false;}
         }
-        session.raf=requestAnimationFrame(detect);
       };
-      detect();
+      session.cancelLoop=startVideoFrameLoop(video,detect);
     }catch(cause){
       if(attempt!==generation.current){session.stream?.getTracks().forEach(t=>t.stop());return;}
       stop();

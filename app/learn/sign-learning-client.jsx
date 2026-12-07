@@ -3,6 +3,8 @@ import {CameraStage,CameraCountdown} from '@/components/studio/camera-stage';
 import {PageHeader} from '@/components/studio/page-header';
 import {LandmarkPlayer} from '@/components/studio/landmark-player';
 import {serverUrl,fetchSignPages} from '@/lib/client-server';
+import {readAccount,subscribeAccountChange} from '@/lib/client-requests';
+import {usePageTitle} from '@/components/use-page-title';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -68,6 +70,11 @@ export default function SignLearningClient() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const refreshVersion = useRef(0), identity = useRef(null), mounted = useRef(true);
+  const communityLoading = useRef(false), communityLoaded = useRef(false);
+  const [communityOpen,setCommunityOpen] = useState(false), [libraryOpen,setLibraryOpen] = useState(false);
+  const [communityBusy,setCommunityBusy] = useState(false);
+  usePageTitle(busy ? 'Хадгалж байна' : capturing ? 'Бичиж байна' : 'Дохио заах');
 
   const stopCamera = useCallback(() => {
     cameraAttemptRef.current += 1;
@@ -99,29 +106,49 @@ export default function SignLearningClient() {
   }, []);
 
   const refresh = useCallback(async () => {
-    const [accountResponse, lessonData] = await Promise.all([
-      fetch(`${apiUrl}/api/auth/me`, { credentials: 'include' }),
-      fetchSignPages('/api/signs/lessons','lessons',100)
-    ]);
-    const accountData = accountResponse.ok ? await accountResponse.json() : null;
+    const version = ++refreshVersion.current;
+    const isCurrent = () => mounted.current && version === refreshVersion.current;
+    const accountData = await readAccount();
+    if (!isCurrent()) return;
     const currentAccount = accountData?.account || null;
+    if (identity.current && identity.current !== (currentAccount?.id || null)) {
+      stopCamera(); setSamples(emptyRepetitions()); setSampleIssues({}); setMySigns([]); setPending([]);
+    }
+    identity.current = currentAccount?.id || null;
     setAccount(currentAccount);
-    setLessons(lessonData.lessons || []);
-    const ownData = currentAccount ? await fetchSignPages('/api/signs/mine','signs',50,{ownerId:currentAccount.id}) : {signs:[]};
+    const ownData = currentAccount ? await fetchSignPages('/api/signs/mine','signs',50,{ownerId:currentAccount.id,isCurrent}) : {signs:[]};
+    if (!isCurrent()) return;
     setMySigns(ownData.signs || []);
     if (currentAccount?.signReviewer) {
-      const reviewData = await fetchSignPages('/api/signs/review','pending',50);
+      const reviewData = await fetchSignPages('/api/signs/review','pending',50,{isCurrent});
+      if (!isCurrent()) return;
       setPending(reviewData.pending || []);
     } else {
       setPending([]);
     }
+  }, [stopCamera]);
+
+  const loadCommunity = useCallback(async (force=false) => {
+    if (communityLoading.current || (communityLoaded.current && !force)) return;
+    communityLoading.current=true; setCommunityBusy(true);
+    try {
+      const data=await fetchSignPages('/api/signs/lessons','lessons',100,{isCurrent:()=>mounted.current});
+      if (mounted.current) {setLessons(data.lessons); communityLoaded.current=true;}
+    } catch(cause) {if(mounted.current)setError(cause.message);}
+    finally {communityLoading.current=false; if(mounted.current)setCommunityBusy(false);}
   }, []);
 
   useEffect(() => {
+    mounted.current=true;
     refresh().catch(fetchError => setError(fetchError.message));
-    const onVisibility = () => { if (document.hidden) stopCamera(); };
+    const changed=()=>{refreshVersion.current++; stopCamera(); identity.current=null; setAccount(null); setMySigns([]);setPending([]);setSamples(emptyRepetitions()); refresh().catch(cause=>setError(cause.message));};
+    const unsubscribe=subscribeAccountChange(changed);
+    const onVisibility = () => {
+      if (document.hidden) stopCamera();
+      else readAccount().then(data=>{if(mounted.current&&(data.account?.id||null)!==identity.current)changed();}).catch(()=>{if(mounted.current)changed();});
+    };
     document.addEventListener('visibilitychange', onVisibility);
-    return () => { document.removeEventListener('visibilitychange', onVisibility); stopCamera(); };
+    return () => { mounted.current=false; refreshVersion.current++; unsubscribe(); document.removeEventListener('visibilitychange', onVisibility); stopCamera(); };
   }, [refresh, stopCamera]);
 
   async function startCamera() {
@@ -298,7 +325,9 @@ export default function SignLearningClient() {
         body: JSON.stringify({ decision })
       }).then(responseJson);
       setMessage(decision === 'approved' ? 'Contribution approved and published in lessons.' : 'Contribution rejected.');
+      communityLoaded.current=false;
       await refresh();
+      if(communityOpen)await loadCommunity(true);
     } catch (reviewError) {
       setError(reviewError.message);
     } finally {
@@ -329,18 +358,19 @@ export default function SignLearningClient() {
           {sampleIssues[index]&&<p role="alert">{sampleIssues[index]} {sample?'Previous take retained.':''}</p>}
         </div>)}</div><button type="button" className="learn-quiet" aria-label="Clear all recordings" disabled={capturing||busy||!recordedCount} onClick={()=>{setSamples(emptyRepetitions());setSampleIssues({});setSelectedSlot(0);setReviewing(false);setMessage('Recordings cleared.');}}><Trash2 size={14}/></button></details>
       </form>
-      <details className="learn-library"><summary>Saved gestures <span>{mySigns.length}</span></summary>
-      <section className="sign-section"><div className="section-heading"><h2>Your saved gestures</h2><p>{mySigns.length} saved</p></div>{mySigns.length ? <div className="sign-lesson-grid">{mySigns.map(sign=><article className="sign-card" key={sign._id}><h3>{sign.meaning}</h3><p>{sign.gloss}</p><LandmarkPlayer samples={sign.samples}/></article>)}</div>:<p className="sign-help">0 saved</p>}</section>
+      <details className="learn-library" onToggle={event=>setLibraryOpen(event.currentTarget.open)}><summary>Saved gestures <span>{mySigns.length}</span></summary>
+      {libraryOpen&&<section className="sign-section"><div className="section-heading"><h2>Your saved gestures</h2><p>{mySigns.length} saved</p></div>{mySigns.length ? <div className="sign-lesson-grid">{mySigns.map(sign=><article className="sign-card" key={sign._id}><h3>{sign.meaning}</h3><p>{sign.gloss}</p><LandmarkPlayer samples={sign.samples}/></article>)}</div>:<p className="sign-help">0 saved</p>}</section>}
       </details>
-      <details className="sign-section sign-community learn-library"><summary>Community</summary>
-      <section className="sign-section">
+      <details className="sign-section sign-community learn-library" onToggle={event=>{setCommunityOpen(event.currentTarget.open);if(event.currentTarget.open)void loadCommunity();}}><summary>Community</summary>
+      {communityBusy&&<p role="status">Loading…</p>}
+      {communityOpen&&!communityBusy&&<section className="sign-section">
         <div className="section-heading"><div><span className="section-index">01 / APPROVED CONTENT</span><h2>MSL word lessons</h2></div><p>{lessons.length} approved {lessons.length === 1 ? 'lesson' : 'lessons'}</p></div>
         {lessons.length ? <div className="sign-lesson-grid">{lessons.map(lesson => <article className="sign-card" key={lesson._id}>
           <div className="sign-card-heading"><div><span className="panel-kicker">{lesson.gloss || 'MONGOLIAN SIGN'}</span><h3>{lesson.meaning}</h3></div><Hand size={18}/></div>
           <LandmarkPlayer samples={lesson.samples}/>
           <p className="sign-source">{lesson.samples?.length || 0} reviewed repetitions {lesson.source ? <>· <a href={lesson.source} target="_blank" rel="noreferrer">source</a></> : '· community submitted'}</p>
         </article>)}</div> : <div className="sign-empty"><Hand size={22}/><b>No reviewed MSL lessons yet</b><p>We are not guessing signs or importing unverified content. Once an MSL reviewer approves contributions, beginner word lessons will appear here.</p></div>}
-      </section>
+      </section>}
 
       </details>
       {account?.signReviewer && <section className="sign-section sign-review">

@@ -288,3 +288,18 @@ Visual review: Home desktop/390px phone, Learn same-viewport replay, Conversatio
 ## Realtime/mobile follow-up evidence — 2026-12-07
 
 Before: public Vercel upgrade 308, slashless old endpoint 500; camera Learn still worked locally. After: matched slashless server/client configuration, redirect-free generated routes, pending request lifecycle, accessible reconnect status, free-room readiness and formatted-code paste. Action: Node24 full suite **82/82**, isolated Vercel CLI 68.5 production build and generated route validator passed. Separate desktop/mobile contexts completed bot best-of-three, rematch, formatted-code join, reload/resume and human match against a temporary shared backend; account reads mocked, camera unused. Initial fixture/event-order test failures were corrected before the final passing runs. No data migration, real Atlas reset or provider changes. New public deployment has not yet been claimed. [Full record and reproduction](docs/REALTIME_FIX_2026-12-07.md).
+
+
+## Account database readiness — 2026-12-07
+
+Completed focused account-readiness repair: server.js; new lib/database-readiness.js, tests/database-readiness-unit.test.js and tests/database-readiness.test.js. Pre-fix real temporary Mongo test failed (503 vs 401); after fix 87/87 Node24 tests passed, isolated Vercel production build and output routing check passed. No migration, recognition changes, commit, push or deployment. Details and remaining deployment checks: docs/DATABASE_READINESS_FIX_2026-12-07.md.
+
+
+## Browser and API efficiency — 2026-12-08
+
+Before: eager hidden data/players, persistent room key, unmatched query sorts and generic page metadata. Action: request/storage helpers, account lifecycle invalidation, lazy Learn sections, additive compound indexes, route/status titles and static social image. After: 96/96 Node24 tests and isolated Vercel build passed; mobile efficiency and multiplayer browser checks passed, as did Learn/Conversation camera fixtures. All five final browser suites passed, including Studio login/game regression; fixture-only selector/bridge/port cleanup details are in the phase report. No push/deploy, schema reset, new dependency, recognition algorithm change or private browser database. [Implementation, measurements and rollback](docs/CLIENT_PERFORMANCE_2026-12-08.md).
+
+
+## Provisional live text and fresh dictionary — 2026-12-08
+
+User authorized faster live motion-to-text and deletion of saved signs while retaining accounts. Before: 500ms/1320ms synthetic static/dynamic commit and no provisional word. Action: transient preview, earlier validated endpoint probes, ten-frame finish guard for low FPS, source-video scheduling, exact same-label DTW pruning and maintenance account counts. After: 105/105 Node24 regressions; isolated Vercel production build/routing and final Chromium Conversation suite passed. Final browser provisional/stable 252.0/369.1ms on synthetic input, not webcam accuracy. Actual Atlas reset: deleted 6, remaining 0, users 3→3; no hidden backup and no further apply runs. New sign-streaming tests cover low FPS, provisional invalidation, partial/ambiguous gestures, bounds and scheduler cleanup. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).
