@@ -2,39 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyHand } from '../lib/hand-recognition.js';
 
-const point = (x, y, z = 0) => ({ x, y, z });
-
-function hand(extended = []) {
-  const points = Array.from({ length: 21 }, () => point(0, 0));
-  points[0] = point(0, 0);
-
-  if (extended.includes(0)) {
-    points[1] = point(-0.18, 0.18);
-    points[2] = point(-0.32, 0.22);
-    points[3] = point(-0.46, 0.32);
-    points[4] = point(-0.60, 0.42);
-  } else {
-    points[1] = point(-0.18, 0.18);
-    points[2] = point(-0.22, 0.25);
-    points[3] = point(-0.12, 0.32);
-    points[4] = point(-0.04, 0.30);
-  }
-
-  [-0.12, -0.04, 0.04, 0.12].forEach((x, index) => {
-    const [base, pip, dip, tip] = [[5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]][index];
-    points[base] = point(x, 0.38);
-    if (extended.includes(index + 1)) {
-      points[pip] = point(x, 0.55);
-      points[dip] = point(x, 0.72);
-      points[tip] = point(x, 0.89);
-    } else {
-      points[pip] = point(x, 0.55);
-      points[dip] = point(x, 0.44);
-      points[tip] = point(x, 0.37);
-    }
-  });
-  return points;
-}
+import {point,hand} from './fixtures/game-hand.js';
 
 function rotate(points, xAngle, yAngle, zAngle) {
   const cosX = Math.cos(xAngle), sinX = Math.sin(xAngle);
@@ -93,6 +61,14 @@ test('camera recognizes rock, paper, and scissors', () => {
   assert.equal(classifyHand(hand([]), 'rps').id, 'rock');
   assert.equal(classifyHand(hand([0, 1, 2, 3, 4]), 'rps').id, 'paper');
   assert.equal(classifyHand(hand([1, 2]), 'rps').id, 'scissors');
+});
+test('RPS accepts a relaxed thumb without changing exact finger/count semantics',()=>{
+  assert.equal(classifyHand(hand([0,1,2]),'rps').id,'scissors');
+  assert.equal(classifyHand(hand([1,2,3,4]),'rps').id,'paper');
+  assert.equal(classifyHand(hand([0,1,2]),'count').id,'count-3');
+  assert.equal(classifyHand(hand([1,2,3,4]),'count').id,'count-4');
+  assert.equal(classifyHand(hand([0]),'rps'),null);
+  assert.equal(classifyHand(hand([0,1,2]),'huruudah'),null);
 });
 
 test('ambiguous, malformed, or unsupported hand inputs fail closed', () => {

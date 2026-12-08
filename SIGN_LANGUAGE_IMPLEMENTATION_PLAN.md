@@ -303,3 +303,13 @@ Before: eager hidden data/players, persistent room key, unmatched query sorts an
 ## Provisional live text and fresh dictionary — 2026-12-08
 
 User authorized faster live motion-to-text and deletion of saved signs while retaining accounts. Before: 500ms/1320ms synthetic static/dynamic commit and no provisional word. Action: transient preview, earlier validated endpoint probes, ten-frame finish guard for low FPS, source-video scheduling, exact same-label DTW pruning and maintenance account counts. After: 105/105 Node24 regressions; isolated Vercel production build/routing and final Chromium Conversation suite passed. Final browser provisional/stable 252.0/369.1ms on synthetic input, not webcam accuracy. Actual Atlas reset: deleted 6, remaining 0, users 3→3; no hidden backup and no further apply runs. New sign-streaming tests cover low FPS, provisional invalidation, partial/ambiguous gestures, bounds and scheduler cleanup. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).
+
+
+## Once-only continuous gestures — 2026-12-08
+
+User requested one execution followed immediately by the next gesture. Before: the two new nonstop tests failed with no words. Action: new gesture-spotter.js, prepared/cached recognition helpers, shared consumption with live-recognizer/live-session, updated Conversation instructions, sign-continuous tests and continuous benchmark/browser scripts. After: 115/115 Node24 regressions, production build/routing and both browser suites passed. Mobile synthetic browser emitted word one at frame30/~982ms while the next motion began, word two at frame61/~2001ms; continued unknown motion caused no extra word. Exact cache equivalence/source immutability, speed/two-hand variants, partial/gap rejection and held-pose duplicate regression passed. No database reset, commit, push or deployment in this phase. [Implementation and actual evidence](docs/CONTINUOUS_GESTURES_2026-12-08.md).
+
+
+## Game gesture timing — 2026-12-08
+
+Before: 1100ms identical-frame timer, single-frame resets and unused geometric confidence. Action: game-gesture-lock module, Home scheduler/phase/send guards/progress, relaxed RPS thumb rules, shared synthetic hand fixture and controller/camera-browser tests. After: 127/127 Node24 tests, production build/routing, 12 actual outgoing-packet camera fixtures and existing Studio browser regression passed. Clear fixture locks 327–367ms; recurring tracking gaps 492ms in browser. No physical-camera accuracy claim or external data mutation. [Files, policy, tests, measured timings and rollback](docs/GAME_GESTURE_LOCK_2026-12-08.md).

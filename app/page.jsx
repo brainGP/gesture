@@ -16,7 +16,9 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { classifyHand } from '@/lib/hand-recognition';
+import {createGameGestureLock,readGameGesture} from '@/lib/game-gesture-lock';
+import {startVideoFrameLoop} from '@/lib/signs/video-loop';
+import {isValidMove} from '@/lib/game-rules';
 
 const fingerMoves = [
   { id: 'Эрхий', label: 'Эрхий', finger: 0 }, { id: 'Долоовор', label: 'Долоовор', finger: 1 },
@@ -54,9 +56,10 @@ export default function Home() {
   const cameraAttemptRef = useRef(0);
   const cameraLockRef = useRef(false);
   const landmarkerRef = useRef(null);
-  const animationRef = useRef(null);
+  const videoLoopRef = useRef(null);
   const shotFlashTimerRef = useRef(null);
-  const candidateRef = useRef({ id: null, since: 0 });
+  const gestureLockRef = useRef(null), gesturePaintRef = useRef(0);
+  if(!gestureLockRef.current)gestureLockRef.current=createGameGestureLock();
   const committedRef = useRef('');
   const [game, setGame] = useState('huruudah');
   const [bestOf, setBestOf] = useState(1);
@@ -116,9 +119,9 @@ export default function Home() {
   }, [language]);
 
   useEffect(() => {
-    candidateRef.current = { id: null, since: 0 };
+    gestureLockRef.current.reset(); gesturePaintRef.current=0;
     setDetectedMove(null);
-  }, [room?.status, room?.round]);
+  }, [room?.code, room?.game, room?.status, room?.round]);
 
   useEffect(() => {
     const socket = io(serverUrl, {...socketOptions(),autoConnect:true});
@@ -265,28 +268,31 @@ export default function Home() {
 
   function play(move) {
     const currentRoom = roomRef.current;
-    if (!socketRef.current?.connected || currentRoom?.status !== 'playing') return;
+    const player=currentRoom?.players[currentRoom.myIndex];
+    const key=currentRoom?`${currentRoom.code}-${currentRoom.round}`:'';
+    if (!socketRef.current?.connected || currentRoom?.status !== 'playing' || !player || player.hasPlayed || player.eliminated || committedRef.current===key || !isValidMove(currentRoom.game,move)) return false;
     committedRef.current = `${currentRoom.code}-${currentRoom.round}`;
     socketRef.current?.emit('round:move', move);
     setShotFlash(true);
     window.clearTimeout(shotFlashTimerRef.current);
     shotFlashTimerRef.current = window.setTimeout(() => setShotFlash(false), 350);
     setRoundMessage('Сонголтоо нууцаллаа. Найзыгаа хүлээж байна…');
+    return true;
   }
 
   function stopCamera() {
     cameraAttemptRef.current += 1;
     cameraLockRef.current = false;
-    if (animationRef.current) cancelAnimationFrame(animationRef.current);
+    videoLoopRef.current?.();
     window.clearTimeout(shotFlashTimerRef.current);
     setShotFlash(false);
-    animationRef.current = null;
+    videoLoopRef.current = null;
     landmarkerRef.current?.close(); landmarkerRef.current = null;
     streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
     const canvas = canvasRef.current;
     if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
-    candidateRef.current = { id: null, since: 0 }; setDetectedMove(null); setCameraOn(false); setCameraBusy(false); setHandVisible(false);
+    gestureLockRef.current.reset(); gesturePaintRef.current=0; setDetectedMove(null); setCameraOn(false); setCameraBusy(false); setHandVisible(false);
   }
 
   async function startCamera() {
@@ -297,7 +303,7 @@ export default function Home() {
     setCameraBusy(true); setCameraError('');
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('Камер ашиглахын тулд HTTPS холболт эсвэл localhost шаардлагатай.');
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } });
       if (attempt !== cameraAttemptRef.current) { stream.getTracks().forEach(track => track.stop()); return; }
       streamAcquired = true;
       streamRef.current = stream;
@@ -317,20 +323,22 @@ export default function Home() {
       catch { model = await HandLandmarker.createFromOptions(vision, { ...options, baseOptions: { ...options.baseOptions, delegate: 'CPU' } }); }
       if (attempt !== cameraAttemptRef.current) { model.close(); return; }
       landmarkerRef.current = model;
-      let lastVideoTime = -1;
-      const recognize = () => {
+      let lastVideoTime = -1, lastSourceAt=-Infinity;
+      const recognize = (_timestamp,metadata) => {
         const video = videoRef.current, model = landmarkerRef.current, currentRoom = roomRef.current;
-        if (!video || !model || !streamRef.current) return;
-        if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-          lastVideoTime = video.currentTime;
+        if (attempt!==cameraAttemptRef.current || !video || !model || !streamRef.current) return false;
+        const mediaTime=metadata?.mediaTime??video.currentTime;
+        if (video.readyState >= 2 && mediaTime !== lastVideoTime && mediaTime*1000-lastSourceAt>=32) {
+          lastVideoTime = mediaTime;lastSourceAt=mediaTime*1000;
           try {
             const result = model.detectForVideo(video, performance.now());
-            const points = result.landmarks?.[0];
+            const rawPoints=result.landmarks?.[0];
+            const points=Array.isArray(rawPoints)&&rawPoints.length>=21&&rawPoints.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y))?rawPoints:null;
             const roundKey = currentRoom ? `${currentRoom.code}-${currentRoom.round}` : '';
             const playerState = currentRoom?.players[currentRoom.myIndex];
-            const readyToMove = socketRef.current?.connected && currentRoom?.status === 'playing' && !playerState?.hasPlayed && !playerState?.eliminated && committedRef.current !== roundKey;
+            const readyToMove = socketRef.current?.connected && currentRoom?.status === 'playing' && playerState && !playerState.hasPlayed && !playerState?.eliminated && committedRef.current !== roundKey;
             const mayPreview = currentRoom && !playerState?.hasPlayed && !playerState?.eliminated;
-            const recognizedMove = mayPreview ? classifyHand(points, currentRoom.game, result.worldLandmarks?.[0]) : null;
+            const recognizedMove = mayPreview ? readGameGesture(result, currentRoom.game) : null;
             const canvas = canvasRef.current;
             if (canvas) {
               const rect = canvas.getBoundingClientRect();
@@ -357,35 +365,26 @@ export default function Home() {
             }
             const visible = Boolean(points);
             setHandVisible(current => current === visible ? current : visible);
-            if (recognizedMove && readyToMove) {
-              const now = performance.now();
-              if (candidateRef.current.id !== recognizedMove.id) candidateRef.current = { id: recognizedMove.id, since: now, lastUpdate: 0 };
-              const progress = Math.min(100, Math.round((now - candidateRef.current.since) / 11));
-              if (now - candidateRef.current.lastUpdate > 65) {
-                candidateRef.current.lastUpdate = now;
-                setDetectedMove({ ...recognizedMove, progress });
+            const now=performance.now();
+            const stable=gestureLockRef.current.observe({move:recognizedMove,at:mediaTime*1000,game:currentRoom?.game,key:`${roundKey}:${currentRoom?.game}:${currentRoom?.status}`,active:readyToMove});
+            if(readyToMove){
+              if(stable.lock){
+                if(play(stable.move.id))setDetectedMove({...stable.move,sent:true,progress:100});
+                else gestureLockRef.current.reset();
+              }else if(now-gesturePaintRef.current>=65){
+                gesturePaintRef.current=now;
+                setDetectedMove(stable.move?{...stable.move,progress:stable.progress,uncertain:stable.uncertain}:null);
               }
-              if (now - candidateRef.current.since >= 1100) {
-                play(recognizedMove.id);
-                candidateRef.current = { id: null, since: 0 };
-                setDetectedMove({ ...recognizedMove, sent: true, progress: 100 });
+            }else if(mayPreview&&['lobby','countdown'].includes(currentRoom?.status)){
+              if(now-gesturePaintRef.current>=100){
+                gesturePaintRef.current=now;
+                setDetectedMove(stable.move?{...stable.move,preview:true,progress:0}:null);
               }
-            } else if (recognizedMove && mayPreview && currentRoom?.status === 'lobby') {
-              const now = performance.now();
-              if (candidateRef.current.id !== recognizedMove.id) candidateRef.current = { id: recognizedMove.id, since: now, lastUpdate: 0 };
-              if (now - candidateRef.current.lastUpdate > 120) {
-                candidateRef.current.lastUpdate = now;
-                setDetectedMove({ ...recognizedMove, preview: true, progress: 0 });
-              }
-            } else if (committedRef.current !== roundKey) {
-              candidateRef.current = { id: null, since: 0, lastUpdate: 0 };
-              setDetectedMove(current => current && !current.sent && (current.progress !== 0 || !current.preview) ? { ...current, preview: true, progress: 0 } : current);
-            }
-          } catch { setCameraError('Гар таних явц алдаа гарлаа. Камераа дахин асаана уу.'); stopCamera(); return; }
+            }else if(committedRef.current!==roundKey)setDetectedMove(null);
+          } catch { setCameraError('Гар таних явц алдаа гарлаа. Камераа дахин асаана уу.'); stopCamera(); return false; }
         }
-        animationRef.current = requestAnimationFrame(recognize);
       };
-      recognize();
+      videoLoopRef.current=startVideoFrameLoop(videoRef.current,recognize);
     } catch (error) {
       if (attempt !== cameraAttemptRef.current) return;
       streamRef.current?.getTracks().forEach(track => track.stop()); streamRef.current = null;
@@ -414,7 +413,7 @@ export default function Home() {
 
   useEffect(() => () => {
     cameraAttemptRef.current += 1; cameraLockRef.current = false;
-    if (animationRef.current) cancelAnimationFrame(animationRef.current);
+    videoLoopRef.current?.();
     window.clearTimeout(shotFlashTimerRef.current);
     landmarkerRef.current?.close(); streamRef.current?.getTracks().forEach(track => track.stop());
   }, []);
@@ -475,7 +474,7 @@ export default function Home() {
                 {!finished && room.status === 'intermission' && roundResults.at(-1) && <div className="camera-round-result"><span>{t('ҮЕ', 'ROUND')} {roundResults.at(-1).round} · {roundResults.at(-1).outcome}</span><b>{roundResults.at(-1).scoreboard?.map(player => player.score).join(' : ') || room.players.map(player => player.score).join(' : ')}</b><small>{t('ОНОО · ДАРААГИЙН ҮЕД БЭЛЭН БОЛООРОЙ', 'SCORE · READY FOR THE NEXT ROUND')}</small></div>}
                 {room.status==='countdown'&&<CameraCountdown value={room.countdown} label={t('Бэлдээрэй','Get ready')}/>}
                 {cameraOn && !detectedMove && <div className="camera-status" aria-live="off"><i className="player-online"/><b>{cameraBusy ? t('КАМЕР АСААЛТТАЙ · ЗАГВАР АЧААЛЖ БАЙНА', 'CAMERA ON · LOADING MODEL') : handVisible ? t('ГАР ИЛЭРЛЭЭ · ДОХИОГОО ХАРУУЛНА УУ', 'HAND TRACKED · SHOW YOUR MOVE') : t('ГАРАА КАДРТ ОРУУЛНА УУ', 'PLACE YOUR HAND IN FRAME')}</b></div>}
-                {detectedMove && <div className={`detected-gesture camera-gesture ${detectedMove.sent ? 'gesture-sent' : ''}`} aria-live="off"><MoveMark game={room.game} move={detectedMove.id}/><b>{detectedMove.sent ? `${moveLabel(room.game, detectedMove.id, language)} ${t('СОНГОЛТ ТҮГЖИГДЛЭЭ', 'MOVE LOCKED')}` : `${moveLabel(room.game, detectedMove.id, language)} ${t('ТАНИЛАА', 'DETECTED')}`}</b></div>}
+                {detectedMove && <div className={`detected-gesture camera-gesture ${detectedMove.sent ? 'gesture-sent' : ''}`} aria-live="off"><MoveMark game={room.game} move={detectedMove.id}/><b>{detectedMove.sent ? `${moveLabel(room.game, detectedMove.id, language)} ${t('СОНГОЛТ ТҮГЖИГДЛЭЭ', 'MOVE LOCKED')}` : `${moveLabel(room.game, detectedMove.id, language)} ${detectedMove.preview?t('ТАНИЛАА','DETECTED'):detectedMove.uncertain?t('ДОХИОГОО ТОД ХАРУУЛ','SHOW YOUR MOVE CLEARLY'):t('ТОГТВОРТОЙ БАРИНА УУ','HOLD STEADY')}`}</b>{!detectedMove.preview&&<span className="gesture-hold-progress" role="progressbar" aria-label={t('Сонголт түгжих явц','Gesture lock progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={detectedMove.progress||0}><i style={{width:`${detectedMove.progress||0}%`}}/></span>}</div>}
                 {shotFlash && <span className="camera-flash" aria-hidden="true"/>}
               </CameraStage>
               {!finished && cameraError && <div className="camera-error" role="alert">{cameraError}</div>}

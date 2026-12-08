@@ -156,3 +156,13 @@ Removed unconditional closed-Community fetches and hidden landmark decoding. Fix
 ## Provisional live text and fresh dictionary — 2026-12-08
 
 Addressed invisible first predictions, avoidable endpoint waiting and callback-time camera cadence. Full 105/105 tests, final production/browser checks passed. Synthetic sensor timeline: static 500→366.7ms committed (266.7ms provisional); one-second motion 1320→1200ms committed (1120ms provisional). No universal matching CPU speedup or real phone accuracy improvement is established. Existing general-language/occlusion/handedness/unknown limitations remain. Explicit Atlas reset removed six private sign documents and preserved all three users; fresh held-out validation data is now needed. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).
+
+
+## Once-only continuous gestures — 2026-12-08
+
+Reproduced the remaining v4 pause dependence: two complete once-only moving signs yielded no words without endpoint holds. Fixed with continuous spotting and consumed boundaries. Added whole-motion checks for late live candidates, retention bounds and long-held-pose departure deduplication. 115 tests and both continuous/regression browser suites passed; no physical-camera accuracy percentage is available. Similar prefixes/count-sensitive cycles, occlusion, very brief gestures, large dictionaries and natural coarticulation remain validation risks. [Implementation and actual evidence](docs/CONTINUOUS_GESTURES_2026-12-08.md).
+
+
+## Game gesture timing — 2026-12-08
+
+Game locking independently required 1100ms and reset after one bad frame. Replaced with supported-time confidence/dominance gating, brief-gap tolerance, clear choice switching and fresh room/game/phase context. Physical-camera accuracy remains unmeasured; 127 regressions, production build and 12 game-camera browser cases passed, as did existing Studio regression. [Files, policy, tests, measured timings and rollback](docs/GAME_GESTURE_LOCK_2026-12-08.md).

@@ -14,3 +14,4 @@
 @media(prefers-reduced-motion:reduce){.studio-countdown b{animation:none}.home-shell *{scroll-behavior:auto}}
 /* Keep the actionable camera and countdown in view instead of repeating phase copy. */
 .home-shell .game-camera-stage{max-width:720px;margin-inline:auto}.home-shell .move-tools{display:block}.home-shell .move-label{width:100%;gap:16px}.home-shell .match-action-card{display:block;padding:10px 14px;margin:0}.home-shell .match-action-card .ready-button{width:100%;margin:0}.home-shell .room-heading{margin:18px 0}.home-shell .room-heading h1{font-size:clamp(22px,3vw,30px);margin:10px 0 0}
+.gesture-hold-progress{position:absolute;bottom:2px;left:7px;right:7px;height:2px;overflow:hidden;background:#31452e;border-radius:2px}.gesture-hold-progress>i{display:block;height:100%;background:#b8f36b;transition:width 65ms linear}.gesture-sent .gesture-hold-progress>i{background:#e4ffd1}

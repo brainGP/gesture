@@ -154,3 +154,13 @@ Prefer bounded public caching and private revalidation over storing account/sign
 ## Provisional live text and fresh dictionary — 2026-12-08
 
 Prefer speech-like provisional display plus automatic stable insertion over guessing partial trajectories or weakening distance/margin rejection. Reduce only measured endpoint/evidence waiting, keep the successful ten-frame finish requirement, and clear pending evidence when movement resumes. Source-frame scheduling avoids conflating UI scheduling delays with gesture time; detection remains on the main thread, so no detector-worker/FPS claim is made. The measured completed-match CPU run has normal variation and a worse 50-label p95, recorded without claiming a universal CPU gain. The destructive sign reset was explicitly requested and affects data separately from code rollback. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).
+
+
+## Once-only continuous gestures — 2026-12-08
+
+Add a bounded gesture spotter around existing geometric/DTW recognition rather than merely removing the quiet timer or replacing MediaPipe. High-confidence dynamic patterns can commit directly; stable/provisional fallback remains. Whole-dictionary ranking preserves alternative-label ambiguity after cheap geometry feasibility checks. Bound context while held to prevent retrospectively re-emitting the old word during departure. Weak-cache raw descriptors but clone mutable feature arrays for each derived window. Sensor-time streaming success and CPU overhead are measured separately; no universal accuracy or phone performance claim. [Implementation and actual evidence](docs/CONTINUOUS_GESTURES_2026-12-08.md).
+
+
+## Game gesture timing — 2026-12-08
+
+Use actual supported classification intervals and recent dominance rather than a fragile continuous-label timer. Keep confidence as an uncalibrated geometric heuristic; strong poses can lock faster, weak poses wait. Preserve thumb significance in exact finger/count games while accepting relaxed-thumb paper/scissors. Use source video timestamps and fresh active-round context to prevent stale preview evidence or wall-time-only locks. [Files, policy, tests, measured timings and rollback](docs/GAME_GESTURE_LOCK_2026-12-08.md).

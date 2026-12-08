@@ -171,3 +171,13 @@ Browser policy: HttpOnly account cookie; in-flight-only account sharing; short p
 ## Provisional live text and fresh dictionary — 2026-12-08
 
 Add a separate transient provisional-word channel before stable transcript insertion. Only endpoint/ambiguity-qualified matches can enter it; movement, tracking loss and lifecycle resets invalidate it. Send/presentation/undo operate on committed text. Use video presentation timestamps for camera sequence timing, native requestVideoFrameCallback with cancellation and RAF fallback, retaining the existing synchronous detector and bounded matcher worker. Same-label DTW incumbents provide an exact pruning bound; competing-label comparisons retain their margins. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).
+
+
+## Once-only continuous gestures — 2026-12-08
+
+Spot strong complete patterns without requiring quiet. Retain <=180 frames /5.9s, probe near 64ms cadence, inspect newest plus two preceding endpoints, full/configuration/suffix candidate starts. Require ten observations, >=280ms, <=.12 distance, >=.1 competing-label margin, strict endpoint/range coverage and bounded extra-axis movement. Use cheap feasibility tests but rank against the full dictionary. Consume only the matched endpoint, replay newer frames into fallback and retain only three context frames while already-emitted hands remain held. Full-motion geometry also gates late live output. No raw sample/schema/database changes. [Implementation and actual evidence](docs/CONTINUOUS_GESTURES_2026-12-08.md).
+
+
+## Game gesture timing — 2026-12-08
+
+Game gesture locking stays separate from personalized sign matching: quality-gated geometric classification → bounded recent votes / supported intervals → confidence-based 320/500ms target → once-per-round valid client submission. Lobby/countdown cannot pre-arm it, long gaps clear pending evidence, and a current conflicting/absent pose cannot lock an old label. Share only the existing source-video scheduler; do not merge the game and conversation dictionaries. [Files, policy, tests, measured timings and rollback](docs/GAME_GESTURE_LOCK_2026-12-08.md).

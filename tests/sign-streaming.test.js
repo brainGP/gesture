@@ -52,7 +52,8 @@ test('a complete repeated motion commits faster, while a partial sweep cannot pr
   frames.push(...Array.from({length:20},(_,i)=>({...last,timeMs:last.timeMs+(i+1)*40})));
   const engine=createLiveRecognizer(dictionary),updates=frames.map(frame=>({at:frame.timeMs,...engine.observe(frame,4/3)}));
   const preview=updates.find(u=>u.preview),commit=updates.find(u=>u.result?.candidate);
-  assert.ok(preview&&commit);assert.ok(preview.at<commit.at);assert.ok(commit.at<=1240);assert.ok(commit.at>=1000);
+  assert.ok(commit);if(preview)assert.ok(preview.at<commit.at);assert.ok(commit.at<=1240);assert.ok(commit.at>=900);
+  if(!preview)assert.equal(commit.result.continuous,true);
   const sweep=motionFrames({count:150,step:1000/30,movement:'right'}),partial=createLiveRecognizer(buildDictionary([sign('sweep',sweep)]));
   for(const frame of sweep.slice(0,60))assert.ok(!partial.observe(frame,4/3).preview);
 });

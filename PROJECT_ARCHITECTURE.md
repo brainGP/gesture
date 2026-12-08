@@ -1,6 +1,6 @@
 # Project architecture — updated 2026-12-08
 
-Current live pipeline: v4 provisional word → stable automatic transcript, with source-frame scheduling. See the final 2026-12-08 section; older confirmation/timing contracts below are phase history.
+Current live pipeline: v5 continuous gesture spotting → direct confident text, with the stable/provisional fallback and source-frame scheduling. See the final 2026-12-08 section; older confirmation/timing contracts below are phase history.
 
 Current status: later user-approved compression and personal conversation are implemented; see the final follow-up section. Earlier Phase 0/1 limitations are historical unless explicitly retained.
 
@@ -71,7 +71,7 @@ API body sizes and JSON errors are validated. A disconnected database gates acco
 
 ## Relationship to the game recognizer
 
-`app/page.jsx` separately initializes one-hand inference, unlike `/learn`. `classifyHand(landmarks, game, worldLandmarks)` prefers world coordinates, computes palm axis/center/scale, joint angles and finger reach, and maps extension patterns to the four fixed game modes. Its returned confidence is a geometric heuristic, not a probability. Stable game selections lock after 1100 ms. It neither reads stored sign samples nor compares sequences. Keep this working game pipeline outside personalized-sign changes until a camera extraction is justified and regression tested.
+`app/page.jsx` separately initializes one-hand inference, unlike `/learn`. `classifyHand(landmarks, game, worldLandmarks)` prefers world coordinates, computes palm axis/center/scale, joint angles and finger reach, and maps extension patterns to the four fixed game modes. Its returned confidence is a geometric heuristic, not a probability. Game selections use the confidence-aware game-gesture-lock controller (320/500ms supported evidence, phase-scoped and jitter-tolerant). RPS paper/scissors accept either thumb state; the other modes retain exact extension semantics. It neither reads stored sign samples nor compares personalized sequences. Game timing/classification remains independent of the personal dictionary.
 
 ## Evidence boundary
 
@@ -198,3 +198,13 @@ Added lib/client-requests.js (in-flight private read sharing / short public cach
 ## Provisional live text and fresh dictionary — 2026-12-08
 
 Current recognition profile is personal-image-dtw-v4-live. Earlier endpoint probes (240ms / 8 observations / 100ms quiet / 80ms interval) expose a provisional word; >=2 agreeing checks over >=80ms plus the existing successful ten-frame finish commit it automatically. Resumed movement/tracking loss clears provisional evidence. Conversation uses the new video-loop scheduler and source media timestamps; MediaPipe remains synchronous and matching remains in its bounded worker. Saved schemas/codecs are unchanged. The user explicitly reset six sign documents; accounts remained 3→3. [Exact changes, reset result, measurements and limits](docs/LIVE_TRANSLATION_2026-12-08.md).
+
+
+## Once-only continuous gestures — 2026-12-08
+
+Current profile is personal-image-dtw-v5-continuous. New lib/signs/gesture-spotter.js runs ahead of quiet matching: bounded rolling windows / recent endpoints / configuration starts, strong whole-pattern gates, shared dictionary ambiguity ranking, boundary consumption and retained next-sign frames. Immutable weak feature caches avoid repeating raw extraction across windows; recognizePreparedSequence reuses prepared queries. The existing worker/backpressure, samples and stable-preview path remain. [Implementation and actual evidence](docs/CONTINUOUS_GESTURES_2026-12-08.md).
+
+
+## Game gesture timing — 2026-12-08
+
+New lib/game-gesture-lock.js reads camera quality and applies temporal class evidence. Home uses source-video scheduling, fresh per-phase evidence, one-send guards and an in-camera progress line. Paper/scissors ignore thumb state only in RPS. No server, storage or personalized-recognition change in this phase. [Files, policy, tests, measured timings and rollback](docs/GAME_GESTURE_LOCK_2026-12-08.md).
